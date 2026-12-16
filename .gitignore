@@ -8,3 +8,5 @@ timetable.json
 archivio-server/
 ADMIN-TOKEN.txt
 *.secret
+claude-probe.on
+claude-probe.log

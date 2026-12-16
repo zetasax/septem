@@ -70,7 +70,7 @@ Il browser di Septem, pensato per chi studia: **due mondi nella stessa finestra*
 <p align="center"><img src="docs/workspaces.png" alt="Workspaces" width="900"></p>
 
 ### Claude nel notch *(opzionale)*
-Se usi l'app **Claude**, il notch ti mostra a che passaggio è la task, la lista dei passaggi, i file toccati e un grafico dell'attività. Quando ha finito o ti aspetta, te lo dice. La scheda compare solo se Claude è sul Mac, e la prima volta scegli tu:
+Se usi l'app **Claude**, il notch capisce **da solo** quando sta lavorando (anche nel cloud, **zero token**: guarda solo l'attività dell'app) e ti avvisa quando ha finito. Per le task che girano sul Mac ti mostra anche a che passaggio sono, la lista dei passaggi, i file toccati e un grafico dell'attività. Quando ha finito o ti aspetta, te lo dice. La scheda compare solo mentre Claude è aperto, e la prima volta scegli tu:
 
 - **Solo questo Mac**: le task Code e Cowork che girano sul computer, con i token usati. Niente da installare.
 - **Collega MCP**: Septem si aggiunge a Claude con un clic (niente password) e Claude aggiorna il notch **anche quando lavora nel cloud**. In più Claude può leggere il tuo orario e le scadenze di ManageBac, aggiungerti un compito o lasciarti un promemoria nel notch: chiedigli *"cosa ho domani?"*.
@@ -78,7 +78,8 @@ Se usi l'app **Claude**, il notch ti mostra a che passaggio è la task, la lista
 <p align="center"><img src="docs/claude.png" alt="Claude nel notch" width="900"></p>
 
 ### E poi
-- Controlli di **Spotify** e statistiche di ascolto (anche per materia: cosa ascolti in Matematica?)
+- **Qualsiasi musica o video**: Spotify, Apple Music, YouTube in Safari o Chrome, podcast… copertina, play/pausa e brano successivo nel notch, nel widget e sulla schermata di blocco
+- Statistiche di ascolto (anche per materia: cosa ascolti in Matematica?)
 - **Compiti** veloci dal notch, **batteria**, feedback aptico
 - **Consuma pochissimo**: niente controlli continui, si sveglia solo quando succede qualcosa
 

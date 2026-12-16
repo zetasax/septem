@@ -41,6 +41,8 @@ struct GeneralSettings: View {
     @AppStorage(ManageBacStore.lockKey) private var lockTasks = true
     @AppStorage(Prefs.claudeTab) private var claudeTab = true
     @AppStorage(Prefs.claudePeeks) private var claudePeeks = true
+    @AppStorage("mcpFullTools") private var mcpFull = false
+    @AppStorage(Prefs.claudeDetect) private var claudeDetect = true
     private let loginEnabledState = State<Bool>(initialValue: false)
     private var loginEnabled: Bool { get { loginEnabledState.wrappedValue } nonmutating set { loginEnabledState.wrappedValue = newValue } }
     private let loginMessageState = State<String?>(initialValue: nil)
@@ -81,6 +83,8 @@ struct GeneralSettings: View {
                 Toggle("Scheda Claude nel notch (compare solo se Claude è sul Mac)", isOn: $claudeTab)
                 Toggle("Avvisami nel notch quando Claude finisce o ha bisogno di me", isOn: $claudePeeks)
                     .disabled(!claudeTab)
+                Toggle("Capisci da solo quando Claude lavora (anche nel cloud, zero token)", isOn: $claudeDetect)
+                    .disabled(!claudeTab)
                 HStack {
                     Text(ClaudeConnector.isConnected ? "Septem MCP collegato a Claude" : "Septem MCP non collegato")
                     Spacer()
@@ -90,7 +94,11 @@ struct GeneralSettings: View {
                         Button("Collega e riavvia Claude") { ClaudeConnector.connectAndRestart { _ in } }
                     }
                 }
-                Text("Senza MCP Septem legge solo i file che Claude salva sul Mac (task Code e Cowork locali). Con l'MCP Claude aggiorna il notch anche quando lavora nel cloud, e può leggere orario e scadenze o aggiungerti un compito.")
+                Toggle("Lascia a Claude anche orario, scadenze, compiti e messaggi nel notch", isOn: $mcpFull)
+                if ClaudeConnector.isConnected && ClaudeConnector.isFull != mcpFull {
+                    Button("Applica e riavvia Claude") { ClaudeConnector.connectAndRestart { _ in } }
+                }
+                Text("Senza MCP Septem legge solo i file che Claude salva sul Mac (task Code e Cowork locali): zero token. Con l'MCP Claude aggiorna il notch anche nel cloud: circa 200 token a conversazione più poche decine a ogni aggiornamento (solo a inizio task, quando ti aspetta e alla fine). Con orario, scadenze e compiti attivi sono circa 200 token in più.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Sistema") {

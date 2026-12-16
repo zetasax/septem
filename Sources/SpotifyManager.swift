@@ -26,6 +26,20 @@ final class SpotifyManager: NSObject, ObservableObject {
     @Published private(set) var isRunning = false
     @Published private(set) var artwork: NSImage?
     @Published private(set) var accent: Color = Theme.spotifyGreen
+    /// App che sta suonando (Spotify, Musica, Safari, Chrome…), quando la sorgente è "In riproduzione" di macOS.
+    @Published private(set) var sourceBundle = ""
+    var sourceName: String {
+        guard !sourceBundle.isEmpty, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: sourceBundle) else { return "Spotify" }
+        return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+    }
+    var sourceIcon: NSImage? {
+        guard !sourceBundle.isEmpty, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: sourceBundle) else { return nil }
+        return NSWorkspace.shared.icon(forFile: url.path)
+    }
+
+    /// Fonte principale: "In riproduzione" di macOS (qualsiasi app). Se non va, si torna a Spotify come prima.
+    private let media = MediaRemoteBridge()
+    private(set) var mediaActive = false
 
     private(set) var position: Double = 0
     private var positionDate = Date()
@@ -39,6 +53,16 @@ final class SpotifyManager: NSObject, ObservableObject {
 
     func start() {
         isRunning = NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == Self.bundleID }
+        media.onUpdate = { [weak self] d in MainActor.assumeIsolated { self?.applyMedia(d) } }
+        media.onFail = { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.mediaActive = false
+                self.sourceBundle = ""
+                if self.isRunning { self.refreshFromApp() }
+            }
+        }
+        media.start()
 
         // .deliverImmediately: agent apps are never "active", without it AppKit would hold the notifications back.
         DistributedNotificationCenter.default().addObserver(
@@ -62,6 +86,7 @@ final class SpotifyManager: NSObject, ObservableObject {
     }
 
     @objc private func spotifyChanged(_ note: Notification) {
+        guard !mediaActive else { return }    // c'è già "In riproduzione" di macOS
         let info = note.userInfo ?? [:]
         let state = info["Player State"] as? String ?? ""
         let durationMs = (info["Duration"] as? NSNumber)?.doubleValue ?? 0
@@ -73,6 +98,40 @@ final class SpotifyManager: NSObject, ObservableObject {
         let pos = (info["Playback Position"] as? NSNumber)?.doubleValue ?? 0
         isRunning = true
         apply(state: state.lowercased(), track: t, position: pos)
+    }
+
+    // MARK: "In riproduzione" di macOS
+
+    private func applyMedia(_ d: [String: Any]) {
+        mediaActive = true
+        let bundle = d["bundle"] as? String ?? ""
+        let title = d["title"] as? String ?? ""
+        if bundle.isEmpty && title.isEmpty {
+            sourceBundle = ""
+            isRunning = false
+            setStopped()
+            return
+        }
+        if sourceBundle != bundle { sourceBundle = bundle }
+        isRunning = true
+        let artist = d["artist"] as? String ?? ""
+        let t = TrackInfo(id: "\(bundle)|\(title)|\(artist)", name: title, artist: artist,
+                          album: d["album"] as? String ?? "", duration: (d["duration"] as? NSNumber)?.doubleValue ?? 0)
+        let playing = (d["playing"] as? Bool) ?? false
+        var pos = (d["elapsed"] as? NSNumber)?.doubleValue ?? 0
+        let rate = (d["rate"] as? NSNumber)?.doubleValue ?? 0
+        if let ts = (d["timestamp"] as? NSNumber)?.doubleValue, playing, rate > 0 {
+            pos += Date().timeIntervalSince1970 - ts       // l'avanzamento è riferito al momento dell'ultimo aggiornamento
+        }
+        if let b64 = d["artwork"] as? String {
+            if b64.isEmpty {
+                if artwork != nil { withAnimation(Theme.spring) { artwork = nil; accent = Theme.spotifyGreen } }
+            } else if let data = Data(base64Encoded: b64), let img = NSImage(data: data) {
+                let color = Self.accentColor(from: data)
+                withAnimation(Theme.spring) { artwork = img; accent = color }
+            }
+        }
+        apply(state: playing ? "playing" : "paused", track: t, position: pos)
     }
 
     private func apply(state: String, track t: TrackInfo, position pos: Double) {
@@ -87,7 +146,7 @@ final class SpotifyManager: NSObject, ObservableObject {
         positionDate = Date()
         if isPlaying != playing { isPlaying = playing }
         if changed {
-            loadArtwork(for: t)
+            if !mediaActive { loadArtwork(for: t) }
             if playing { onNewTrack?(t) }
         }
         onStateChange?(track, playing)
@@ -118,8 +177,8 @@ final class SpotifyManager: NSObject, ObservableObject {
     func playPause() {
         position = currentPosition(at: Date())
         positionDate = Date()
-        isPlaying.toggle() // optimistic, Spotify confirms with its notification
-        Self.run("tell application \"Spotify\" to playpause")
+        isPlaying.toggle() // ottimistico: la conferma arriva dalla sorgente
+        if mediaActive { MediaRemoteBridge.send("toggle") } else { Self.run("tell application \"Spotify\" to playpause") }
     }
 
     func pause() {
@@ -127,22 +186,28 @@ final class SpotifyManager: NSObject, ObservableObject {
         position = currentPosition(at: Date())
         positionDate = Date()
         isPlaying = false
-        Self.run("tell application \"Spotify\" to pause")
+        if mediaActive { MediaRemoteBridge.send("pause") } else { Self.run("tell application \"Spotify\" to pause") }
     }
 
-    func next() { Self.run("tell application \"Spotify\" to next track") }
-    func previous() { Self.run("tell application \"Spotify\" to previous track") }
+    func next() {
+        if mediaActive { MediaRemoteBridge.send("next") } else { Self.run("tell application \"Spotify\" to next track") }
+    }
+    func previous() {
+        if mediaActive { MediaRemoteBridge.send("previous") } else { Self.run("tell application \"Spotify\" to previous track") }
+    }
 
     func seek(to seconds: Double) {
         let s = max(0, seconds)
         position = s
         positionDate = Date()
         objectWillChange.send()
-        Self.run("tell application \"Spotify\" to set player position to \(Int(s))")
+        if mediaActive { MediaRemoteBridge.send("seek", String(s)) }
+        else { Self.run("tell application \"Spotify\" to set player position to \(Int(s))") }
     }
 
     func openSpotify() {
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.bundleID) else { return }
+        let id = mediaActive && !sourceBundle.isEmpty ? sourceBundle : Self.bundleID
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return }
         NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
     }
 

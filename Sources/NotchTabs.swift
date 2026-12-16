@@ -13,8 +13,15 @@ struct MusicTab: View {
                 BigArtwork(image: spotify.artwork, accent: spotify.accent, playing: spotify.isPlaying)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(t.name).font(.system(size: 16, weight: .semibold)).lineLimit(1)
-                    Text(t.artist).font(.system(size: 13)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
-                        .padding(.top, 2)
+                    HStack(spacing: 5) {
+                        if spotify.mediaActive, let icon = spotify.sourceIcon {
+                            Image(nsImage: icon).resizable().frame(width: 13, height: 13)
+                                .help(spotify.sourceName)
+                        }
+                        Text(t.artist.isEmpty ? spotify.sourceName : t.artist)
+                            .font(.system(size: 13)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                    }
+                    .padding(.top, 2)
                     Spacer(minLength: 6)
                     ProgressRow(spotify: spotify)
                     Spacer(minLength: 6)
@@ -34,12 +41,12 @@ struct MusicTab: View {
             VStack(spacing: 10) {
                 Image(systemName: "music.note.list").font(.system(size: 26, weight: .semibold))
                     .foregroundStyle(Theme.spotifyGreen)
-                Text(spotify.isRunning ? "Spotify è in pausa" : "Spotify è chiuso")
+                Text(spotify.mediaActive ? "Niente in riproduzione" : (spotify.isRunning ? "Spotify è in pausa" : "Spotify è chiuso"))
                     .font(.system(size: 14, weight: .semibold))
                 Button {
                     spotify.isRunning ? spotify.playPause() : spotify.openSpotify()
                 } label: {
-                    Text(spotify.isRunning ? "Riproduci" : "Apri Spotify")
+                    Text(spotify.isRunning ? "Riproduci" : (spotify.mediaActive ? "Apri Spotify o una canzone" : "Apri Spotify"))
                         .font(.system(size: 12, weight: .semibold))
                         .padding(.horizontal, 14).padding(.vertical, 6)
                         .background(Capsule().fill(Theme.spotifyGreen))

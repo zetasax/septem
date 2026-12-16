@@ -30,6 +30,16 @@ xcrun swiftc \
   Sources/*.swift \
   -o "${BUILD}/${APP}.app/Contents/MacOS/${APP}"
 
+# "In riproduzione" di qualsiasi app (Spotify, Apple Music, YouTube…): piccola libreria letta da /usr/bin/perl
+if [ -f Media/SeptemMedia.m ]; then
+  xcrun clang -dynamiclib -fobjc-arc -O2 \
+    -target "${ARCH}-apple-macos14.0" -isysroot "${SDK}" \
+    -framework Foundation \
+    Media/SeptemMedia.m -o "${BUILD}/${APP}.app/Contents/Resources/SeptemMedia.dylib"
+  cp Media/septem-media.pl "${BUILD}/${APP}.app/Contents/Resources/septem-media.pl"
+  codesign --force --sign - "${BUILD}/${APP}.app/Contents/Resources/SeptemMedia.dylib" >/dev/null 2>&1
+fi
+
 cp Info.plist "${BUILD}/${APP}.app/Contents/Info.plist"
 [ -f AppIcon.icns ] && cp AppIcon.icns "${BUILD}/${APP}.app/Contents/Resources/AppIcon.icns"
 # Orario personalizzato incluso (facoltativo): viene usato al primo avvio

@@ -76,12 +76,17 @@ final class ClaudeMonitor: ObservableObject {
     private let reader = ClaudeLogReader()
     private var local: ClaudeSession?            // dai file sul Mac (Code/Cowork locali)
     private var live: ClaudeLive?                // da Claude tramite l'MCP di Septem (anche nel cloud)
+    private var act: (working: Bool, since: Date?, ended: Date?) = (false, nil, nil)   // dall'attività dell'app (zero token)
     var isLive: Bool { session?.path == "mcp" }
     private var observers: [NSObjectProtocol] = []
     private var ticker: Timer?
     private var started = false
 
-    var visible: Bool { UserDefaults.standard.bool(forKey: Prefs.claudeTab) && (installed || running) }
+    /// La scheda c'è solo con Claude aperto (o mentre una task di Claude Code nel Terminale sta lavorando).
+    var visible: Bool {
+        guard UserDefaults.standard.bool(forKey: Prefs.claudeTab) else { return false }
+        return running || state == .working || isWaiting(state)
+    }
 
     func start() {
         guard !started else { settingsChanged(); return }
@@ -98,6 +103,10 @@ final class ClaudeMonitor: ObservableObject {
                 }
             })
         }
+        ClaudeActivity.shared.onChange = { [weak self] working, since, ended in
+            self?.act = (working, since, ended)
+            self?.choose()
+        }
         reader.onUpdate = { [weak self] s, t in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.apply(s, t) } }
         }
@@ -105,6 +114,7 @@ final class ClaudeMonitor: ObservableObject {
     }
 
     func settingsChanged() {
+        ClaudeActivity.shared.setRunning(running && UserDefaults.standard.bool(forKey: Prefs.claudeTab))
         if UserDefaults.standard.bool(forKey: Prefs.claudeTab) && (installed || running) {
             reader.start()
         } else {
@@ -146,6 +156,30 @@ final class ClaudeMonitor: ObservableObject {
 
     /// Mostra la sessione più recente tra quella locale e quella arrivata via MCP.
     private func choose() {
+        let now = Date()
+        // 1. una task locale che si sta muovendo adesso ha i dettagli migliori
+        if let l = local, now.timeIntervalSince(l.lastEvent) < 120 {
+            if l != session { session = l }
+            evaluate()
+            return
+        }
+        // 2. Claude che lavora, visto dall'attività dell'app (senza token), se l'MCP non sta già parlando
+        let liveFresh = live.map { now.timeIntervalSince($0.updated) < 120 && $0.state != "done" } ?? false
+        if !liveFresh, let since = act.since, act.working || now.timeIntervalSince(act.ended ?? .distantPast) < 15 * 60 {
+            var s = ClaudeSession()
+            s.path = "activity"
+            s.source = "App"
+            s.project = "Claude"
+            s.turnStart = since
+            s.lastEvent = act.working ? now : (act.ended ?? now)
+            s.ended = !act.working
+            s.step = act.working ? "Sta lavorando…" : "Ha finito"
+            s.stepDetail = act.working ? "Rilevato dall'attività dell'app, senza token" : ""
+            s.stepSymbol = act.working ? "sparkles" : "checkmark.circle.fill"
+            if s != session { session = s }
+            evaluate()
+            return
+        }
         var pick = local
         if let l = live, l.updated > (local?.lastEvent ?? .distantPast) {
             var s = ClaudeSession()
@@ -192,6 +226,11 @@ final class ClaudeMonitor: ObservableObject {
         guard let s = session else { return .off }
         let age = now.timeIntervalSince(s.lastEvent)
         if age > 6 * 3600 { return .off }
+        if s.path == "activity" {
+            let lasted = s.lastEvent.timeIntervalSince(s.turnStart)
+            if !s.ended { return .working }
+            return (lasted >= 20 && age < 10 * 60) ? .done : .off      // lampi brevi: niente avviso
+        }
         if isLive, let l = live {
             switch l.state {
             case "done": return age < 20 * 60 ? .done : .idle

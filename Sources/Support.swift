@@ -18,6 +18,7 @@ enum Prefs {
     static let loginSetupDone = "loginSetupDone"
     static let claudeTab = "claudeTab"
     static let claudePeeks = "claudePeeks"
+    static let claudeDetect = "claudeDetect"
 
     static func register() {
         UserDefaults.standard.register(defaults: [
@@ -35,6 +36,7 @@ enum Prefs {
             loginSetupDone: false,
             claudeTab: true,
             claudePeeks: true,
+            claudeDetect: true,
         ])
     }
 

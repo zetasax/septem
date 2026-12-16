@@ -24,12 +24,12 @@ enum SeptemMCP {
     }
 
     private static let instructions = """
-    Septem è l'app del notch dell'utente (uno studente IB). Usa septem_progress per mostrare nel notch \
-    a che punto sei: chiamalo all'inizio di ogni task con più passaggi, ogni volta che passi a un nuovo \
-    passaggio, quando ti serve una risposta o un permesso dall'utente (state "waiting") e quando hai \
-    finito (state "done"). Testi brevi, nella lingua dell'utente. Gli altri strumenti leggono orario e \
-    scadenze di ManageBac dell'utente o aggiungono compiti: usali quando le domande riguardano la sua scuola.
+    Notch dell'utente. septem_progress: chiamalo solo a inizio task lunga, quando aspetti l'utente e alla fine; \
+    non a ogni passaggio. Altri strumenti solo per domande sulla sua scuola.
     """
+
+    /// Modalità leggera (predefinita): solo l'avanzamento nel notch, descrizioni ridotte al minimo.
+    private static var lite: Bool { !CommandLine.arguments.contains("--full") }
 
     // MARK: Protocollo (JSON-RPC 2.0, una riga per messaggio)
 
@@ -73,47 +73,36 @@ enum SeptemMCP {
     // MARK: Strumenti
 
     /// Definizione degli strumenti in JSON (più facile da leggere e da modificare).
-    private static let toolsJSON = #"""
-    [
+    private static let progressJSON = #"""
       {
         "name": "septem_progress",
-        "description": "Mostra nel notch del Mac dell'utente a che punto è la tua task. Chiamalo all'inizio di una task con più passaggi, a ogni nuovo passaggio, quando aspetti l'utente (state waiting) e alla fine (state done). Costa poco: una riga di testo.",
+        "description": "Stato della tua task nel notch dell'utente: a inizio task lunga, se aspetti l'utente, alla fine.",
         "inputSchema": {
           "type": "object",
           "properties": {
-            "state": {"type": "string", "enum": ["working", "waiting", "done", "idle"], "description": "working = stai lavorando; waiting = ti serve l'utente; done = finito; idle = in pausa"},
-            "task": {"type": "string", "description": "Nome breve della task (es. \"Sito per il progetto di storia\")"},
-            "step": {"type": "string", "description": "Cosa stai facendo adesso, poche parole"},
-            "detail": {"type": "string", "description": "Facoltativo: dettaglio, o la domanda per l'utente se state è waiting"},
-            "steps": {"type": "array", "description": "Facoltativo: la lista dei passaggi della task",
-                      "items": {"type": "object", "properties": {"text": {"type": "string"}, "status": {"type": "string", "enum": ["pending", "in_progress", "completed"]}}, "required": ["text", "status"]}},
-            "files": {"type": "array", "items": {"type": "string"}, "description": "Facoltativo: file creati o modificati finora"}
+            "state": {"type": "string", "enum": ["working", "waiting", "done"]},
+            "task": {"type": "string"},
+            "step": {"type": "string"},
+            "detail": {"type": "string"},
+            "steps": {"type": "array", "items": {"type": "object", "properties": {"text": {"type": "string"}, "status": {"type": "string", "enum": ["pending", "in_progress", "completed"]}}}}
           },
           "required": ["state", "step"]
         }
-      },
-      {
-        "name": "septem_schedule",
-        "description": "Orario scolastico dell'utente: lezioni di un giorno (materia, ore, aula, prof) e cosa c'è adesso.",
-        "inputSchema": {"type": "object", "properties": {"day": {"type": "string", "description": "oggi, domani, oppure lunedì…venerdì. Predefinito: oggi"}}}
-      },
-      {
-        "name": "septem_deadlines",
-        "description": "Scadenze di ManageBac dell'utente (summative, formative, eventi) con quelle segnate come importanti (★).",
-        "inputSchema": {"type": "object", "properties": {"days": {"type": "integer", "description": "Quanti giorni guardare avanti. Predefinito: 14"}}}
-      },
-      {
-        "name": "septem_add_homework",
-        "description": "Aggiunge un compito alla lista dei compiti di Septem.",
-        "inputSchema": {"type": "object", "properties": {"text": {"type": "string", "description": "Il compito"}, "subject": {"type": "string", "description": "Facoltativo: materia (nome o codice)"}}, "required": ["text"]}
-      },
-      {
-        "name": "septem_notify",
-        "description": "Mostra un breve messaggio nel notch dell'utente (per esempio un promemoria).",
-        "inputSchema": {"type": "object", "properties": {"title": {"type": "string"}, "subtitle": {"type": "string"}}, "required": ["title"]}
       }
-    ]
     """#
+
+    private static let extraJSON = #"""
+      {"name": "septem_schedule", "description": "Orario scolastico dell'utente per un giorno (oggi, domani, lunedì…).",
+       "inputSchema": {"type": "object", "properties": {"day": {"type": "string"}}}},
+      {"name": "septem_deadlines", "description": "Scadenze ManageBac dell'utente (★ = importanti).",
+       "inputSchema": {"type": "object", "properties": {"days": {"type": "integer"}}}},
+      {"name": "septem_add_homework", "description": "Aggiunge un compito in Septem.",
+       "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}, "subject": {"type": "string"}}, "required": ["text"]}},
+      {"name": "septem_notify", "description": "Messaggio breve nel notch dell'utente.",
+       "inputSchema": {"type": "object", "properties": {"title": {"type": "string"}, "subtitle": {"type": "string"}}, "required": ["title"]}}
+    """#
+
+    private static var toolsJSON: String { "[" + progressJSON + (lite ? "" : "," + extraJSON) + "]" }
 
     private static var tools: [Any] {
         (try? JSONSerialization.jsonObject(with: Data(toolsJSON.utf8))) as? [Any] ?? []
@@ -164,7 +153,7 @@ enum SeptemMCP {
         if !["working", "waiting", "done", "idle"].contains(live.state) { live.state = "working" }
         if let d = try? JSONEncoder.septem.encode(live) { try? d.write(to: url, options: .atomic) }
         post(["action": "progress"])
-        return (appRunning ? "Notch aggiornato." : "Salvato. Septem non è aperto: lo vedrai quando lo apri.", false)
+        return (appRunning ? "ok" : "ok (Septem chiuso)", false)
     }
 
     // MARK: Orario
@@ -329,10 +318,16 @@ enum ClaudeConnector {
         ((readConfig()["mcpServers"] as? [String: Any])?["septem"]) != nil
     }
 
+    /// full = anche orario, scadenze, compiti e messaggi (qualche token in più per conversazione).
+    static var fullTools: Bool { UserDefaults.standard.bool(forKey: "mcpFullTools") }
+    static var isFull: Bool {
+        (((readConfig()["mcpServers"] as? [String: Any])?["septem"] as? [String: Any])?["args"] as? [String])?.contains("--full") ?? false
+    }
+
     static func connect() throws {
         var cfg = readConfig()
         var servers = cfg["mcpServers"] as? [String: Any] ?? [:]
-        servers["septem"] = ["command": Bundle.main.executablePath ?? "", "args": ["--mcp"]] as [String: Any]
+        servers["septem"] = ["command": Bundle.main.executablePath ?? "", "args": fullTools ? ["--mcp", "--full"] : ["--mcp"]] as [String: Any]
         cfg["mcpServers"] = servers
         try write(cfg)
     }
