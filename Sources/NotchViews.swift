@@ -152,6 +152,11 @@ struct CollapsedWings: View {
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(Color(hex: hex))
                 .transition(.scale.combined(with: .opacity))
+        case .focus:
+            Image(systemName: "timer")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(.white)
+                .transition(.scale.combined(with: .opacity))
         }
     }
 
@@ -168,6 +173,14 @@ struct CollapsedWings: View {
                 .font(.system(size: 12, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(text == "!" ? Color.yellow : claudeCoral)
+                .lineLimit(1)
+                .fixedSize()
+                .transition(.scale.combined(with: .opacity))
+        case .focus(let text):
+            Text(text)
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.white)
                 .lineLimit(1)
                 .fixedSize()
                 .transition(.scale.combined(with: .opacity))
@@ -370,6 +383,12 @@ struct ExpandedView: View {
                 case .claude:
                     #if CLAUDE
                     ClaudeTab(claude: c.claude).transition(tabTransition)
+                    #else
+                    EmptyView()
+                    #endif
+                case .focus:
+                    #if FOCUS
+                    FocusTab(focus: c.focus).transition(tabTransition)
                     #else
                     EmptyView()
                     #endif

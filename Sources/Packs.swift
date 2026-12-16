@@ -8,17 +8,18 @@ import SwiftUI
 // non c'è proprio nell'app.
 //
 // I preset dell'installer sono solo gruppi di moduli:
-//   Studente IB → orario, compiti, managebac, archivio, workspaces
+//   Studente IB → orario, compiti, focus, managebac, archivio, workspaces
 //   Developer   → claude, mcp, github, workspacespro (che include workspaces)
 
 enum Feature: String, CaseIterable, Identifiable {
-    case orario, compiti, managebac, archivio, workspaces, workspacespro, claude, mcp, github
+    case orario, compiti, focus, managebac, archivio, workspaces, workspacespro, claude, mcp, github
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .orario: return "Orario e lezioni"
         case .compiti: return "Compiti"
+        case .focus: return "Focus"
         case .managebac: return "ManageBac"
         case .archivio: return "Archivio della scuola"
         case .workspaces: return "Workspaces"
@@ -33,6 +34,7 @@ enum Feature: String, CaseIterable, Identifiable {
         switch self {
         case .orario: return "Lezione in corso e countdown nel notch, avvisi, widget orario sulla scrivania"
         case .compiti: return "Lista dei compiti nel notch, con la prossima lezione della materia"
+        case .focus: return "Timer di studio nel notch: concentrazione, pause e minuti studiati oggi"
         case .managebac: return "Scadenze lette da ManageBac, widget scadenze, prossima scadenza sul blocco schermo"
         case .archivio: return "Appunti e foto della tua scuola su septemib.it"
         case .workspaces: return "Browser leggero con due pagine: Normale e Privata"
@@ -47,6 +49,7 @@ enum Feature: String, CaseIterable, Identifiable {
         switch self {
         case .orario: return "calendar"
         case .compiti: return "checklist"
+        case .focus: return "timer"
         case .managebac: return "tray.full.fill"
         case .archivio: return "books.vertical.fill"
         case .workspaces: return "rectangle.split.2x1.fill"
@@ -68,6 +71,12 @@ enum Feature: String, CaseIterable, Identifiable {
             #endif
         case .compiti:
             #if COMPITI
+            return true
+            #else
+            return false
+            #endif
+        case .focus:
+            #if FOCUS
             return true
             #else
             return false
@@ -154,7 +163,7 @@ enum Preset: String, CaseIterable, Identifiable {
     var title: String { self == .studente ? "Studente IB" : "Developer" }
     var features: Set<Feature> {
         switch self {
-        case .studente: return [.orario, .compiti, .managebac, .archivio, .workspaces]
+        case .studente: return [.orario, .compiti, .focus, .managebac, .archivio, .workspaces]
         case .developer: return [.claude, .mcp, .github, .workspaces, .workspacespro]
         }
     }

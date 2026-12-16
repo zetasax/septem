@@ -46,6 +46,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         ClaudeMonitor.shared.start()
         #endif
+        #if FOCUS
+        FocusTimer.shared.onPeek = { [weak self] title, subtitle in
+            self?.notch.showPeek(.message(title, subtitle), duration: 4)
+        }
+        FocusTimer.shared.onChange = { [weak self] in self?.notch.refreshActivity() }
+        FocusTimer.shared.onFocusStart = { [weak self] in
+            if self?.spotify.isPlaying == true { self?.spotify.pause() }
+        }
+        #endif
         #if GITHUB
         GitHubMonitor.shared.onRunFinished = { [weak self] title, subtitle, ok in
             self?.notch.showPeek(.github(title, subtitle, ok), duration: 4)

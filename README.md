@@ -47,6 +47,7 @@ La prima volta si apre l'**installer di Septem**: scegli **Studente IB**, **Deve
 | **Core** | Notch con musica da qualsiasi app, statistiche, musica sul blocco schermo, batteria, aggiornamenti | ✓ | ✓ |
 | Orario e lezioni | Lezione in corso e countdown nel notch, avvisi, widget orario | ✓ | |
 | Compiti | Lista dei compiti nel notch | ✓ | |
+| Focus | Timer di studio nel notch: concentrazione, pause e minuti studiati oggi | ✓ | |
 | ManageBac | Scadenze automatiche, widget scadenze, prossima scadenza sul blocco | ✓ | |
 | Archivio | Appunti e foto della tua scuola su septemib.it | ✓ | |
 | Workspaces | Browser leggero con due pagine: Normale e Privata | ✓ | ✓ |

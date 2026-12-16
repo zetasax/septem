@@ -98,13 +98,14 @@ final class NotchController: ObservableObject {
     enum Mode: Equatable { case collapsed, peek, expanded }
 
     enum Tab: String, CaseIterable, Identifiable {
-        case music, school, homework, stats, claude, github
+        case music, school, homework, focus, stats, claude, github
         var id: String { rawValue }
         var symbol: String {
             switch self {
             case .music: return "music.note"
             case .school: return "graduationcap.fill"
             case .homework: return "checklist"
+            case .focus: return "timer"
             case .stats: return "chart.bar.fill"
             case .claude: return "sparkles"
             case .github: return "arrow.triangle.branch"
@@ -128,6 +129,7 @@ final class NotchController: ObservableObject {
         case music
         case lesson(symbol: String, colorHex: String, text: String)
         case claude(text: String)
+        case focus(text: String)
     }
 
     static let wing: CGFloat = 36
@@ -157,6 +159,9 @@ final class NotchController: ObservableObject {
     #else
     private var claudeVisible: Bool { false }
     #endif
+    #if FOCUS
+    let focus = FocusTimer.shared
+    #endif
     #if GITHUB
     let github = GitHubMonitor.shared
     private var githubVisible: Bool { github.visible }
@@ -180,6 +185,7 @@ final class NotchController: ObservableObject {
             case .homework: return Feature.compiti.installed || Feature.managebac.installed
             case .claude: return claudeVisible
             case .github: return githubVisible
+            case .focus: return Feature.focus.installed
             default: return true
             }
         }
@@ -209,6 +215,7 @@ final class NotchController: ObservableObject {
             || (saved == .homework && (Feature.compiti.installed || Feature.managebac.installed))
             || saved == .music || saved == .stats
             || (saved == .github && Feature.github.installed)
+            || (saved == .focus && Feature.focus.installed)
         self.tab = ok ? saved : home
 
         let p = NotchPanel(frame: .zero)
@@ -255,6 +262,10 @@ final class NotchController: ObservableObject {
             if self.tab == .claude && !self.claude.visible { self.tab = NotchController.homeTab }
             self.refreshActivity()
         }
+        #endif
+        #if FOCUS
+        focus.objectWillChange.receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &cancellables)
         #endif
         #if GITHUB
         github.objectWillChange.receive(on: RunLoop.main)
@@ -447,6 +458,9 @@ final class NotchController: ObservableObject {
         let st = schedule.status
         let now = Date()
         let playing = spotify.isPlaying
+        #if FOCUS
+        if focus.active { return .focus(text: focus.wingText) }
+        #endif
         if Feature.orario.installed && Prefs.bool(Prefs.showLessonInNotch) {
             if let cur = st.current {
                 let left = cur.end.timeIntervalSince(now)

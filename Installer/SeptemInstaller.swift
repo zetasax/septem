@@ -22,6 +22,7 @@ let coreKB = 3_400
 let modules: [Module] = [
     Module(id: "orario", title: "Orario e lezioni", detail: "Lezione in corso e countdown nel notch, avvisi, widget orario", symbol: "calendar", group: "Scuola", kb: 260, energy: 0.4),
     Module(id: "compiti", title: "Compiti", detail: "Lista dei compiti nel notch", symbol: "checklist", group: "Scuola", kb: 90, energy: 0),
+    Module(id: "focus", title: "Focus", detail: "Timer di studio nel notch, con pause e minuti studiati", symbol: "timer", group: "Scuola", kb: 120, energy: 0.05),
     Module(id: "managebac", title: "ManageBac", detail: "Scadenze automatiche, widget e schermata di blocco", symbol: "tray.full.fill", group: "Scuola", kb: 520, energy: 0.3),
     Module(id: "archivio", title: "Archivio della scuola", detail: "Appunti e foto della tua scuola su septemib.it", symbol: "books.vertical.fill", group: "Scuola", kb: 110, energy: 0),
     Module(id: "workspaces", title: "Workspaces", detail: "Browser leggero con due pagine: Normale e Privata", symbol: "rectangle.split.2x1.fill", group: "Browser", kb: 980, energy: 0),
@@ -38,14 +39,14 @@ enum Preset: String, CaseIterable, Identifiable {
     var symbol: String { switch self { case .studente: return "graduationcap.fill"; case .developer: return "chevron.left.forwardslash.chevron.right"; case .custom: return "slider.horizontal.3" } }
     var tagline: String {
         switch self {
-        case .studente: return "Orario, compiti, ManageBac, archivio e un browser leggero."
+        case .studente: return "Orario, compiti, Focus, ManageBac, archivio e un browser leggero."
         case .developer: return "Claude e GitHub nel notch e un browser completo per lavorare."
         case .custom: return "Scegli tu, funzione per funzione."
         }
     }
     var ids: Set<String> {
         switch self {
-        case .studente: return ["orario", "compiti", "managebac", "archivio", "workspaces"]
+        case .studente: return ["orario", "compiti", "focus", "managebac", "archivio", "workspaces"]
         case .developer: return ["claude", "mcp", "github", "workspaces", "workspacespro"]
         case .custom: return ["orario", "compiti", "workspaces"]
         }

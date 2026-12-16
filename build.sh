@@ -25,7 +25,7 @@ mkdir -p "${BUILD}/${APP}.app/Contents/MacOS" "${BUILD}/${APP}.app/Contents/Reso
 # La scelta è in ~/Library/Application Support/Septem/packs (la scrivono l'installer e Impostazioni › Personalizza),
 # oppure SEPTEM_PACKS="orario compiti claude". Si possono usare anche i preset "studente" e "developer".
 # Se non c'è nessuna scelta compilo tutto.
-ALL_MODULES="orario compiti managebac archivio workspaces workspacespro claude mcp github"
+ALL_MODULES="orario compiti focus managebac archivio workspaces workspacespro claude mcp github"
 CHOICE="${HOME}/Library/Application Support/Septem/packs"
 if [ -n "${SEPTEM_PACKS:-}" ]; then
   WANT="${SEPTEM_PACKS}"
@@ -36,7 +36,7 @@ else
 fi
 WANT=" $(echo "${WANT}" | tr ',[:upper:]' ' [:lower:]') "
 # preset → moduli, poi le dipendenze
-WANT="${WANT// studente / orario compiti managebac archivio workspaces }"
+WANT="${WANT// studente / orario compiti focus managebac archivio workspaces }"
 WANT="${WANT// developer / claude mcp github workspaces workspacespro }"
 WANT="${WANT// tutto / ${ALL_MODULES} }"
 WANT="${WANT// all / ${ALL_MODULES} }"
