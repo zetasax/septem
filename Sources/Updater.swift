@@ -79,7 +79,14 @@ final class Updater {
         let log = Storage.url("update.log").path
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/bash")
-        let command = setup ? Self.installCommand.replacingOccurrences(of: "| bash", with: "| SEPTEM_SETUP=1 bash") : Self.installCommand
+        // Se Septem arriva da un ramo di prova, aggiungere/togliere moduli resta su quel ramo.
+        let ref = (try? String(contentsOf: Storage.url("ref"), encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines).filter { $0.isLetter || $0.isNumber || "-_./".contains($0) } ?? ""
+        var command = Self.installCommand
+        if !ref.isEmpty {
+            command = "curl -fsSL https://raw.githubusercontent.com/\(Self.repo)/\(ref)/install.sh | SEPTEM_REF=\(ref) bash"
+        }
+        if setup { command = command.replacingOccurrences(of: "| bash", with: "| SEPTEM_SETUP=1 bash").replacingOccurrences(of: "| SEPTEM_REF=", with: "| SEPTEM_SETUP=1 SEPTEM_REF=") }
         p.arguments = ["-c", "nohup bash -c '\(command)' > \"\(log)\" 2>&1 &"]
         do { try p.run() } catch {
             let a = NSAlert(); a.messageText = "Aggiornamento non riuscito"; a.informativeText = error.localizedDescription; a.runModal()

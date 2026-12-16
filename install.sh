@@ -40,6 +40,8 @@ else
   URL="https://github.com/${REPO}/archive/refs/heads/main.tar.gz"
 fi
 curl -fsSL "${URL}" | tar -xz -C "${TMP}" --exclude "*/docs"
+# Da dove arriva questa versione: Septem lo usa per aggiungere o togliere moduli dalla stessa versione.
+if [ -n "${SEPTEM_REF:-}" ]; then echo "${SEPTEM_REF}" > "${SUPPORT}/ref"; else rm -f "${SUPPORT}/ref"; fi
 SRC="$(find "${TMP}" -mindepth 1 -maxdepth 1 -type d | head -1)"
 
 # ---- Serve l'installer? (prima installazione, o SEPTEM_SETUP=1) ----

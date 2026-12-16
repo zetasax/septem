@@ -483,7 +483,10 @@ struct CustomizeSettings: View {
                         HStack(spacing: 12) {
                             Image(systemName: f.symbol).font(.system(size: 16)).frame(width: 26)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(f.title).font(.headline)
+                                HStack(spacing: 6) {
+                                    Text(f.title).font(.headline)
+                                    badge(for: f)
+                                }
                                 Text(f.detail).font(.caption).foregroundStyle(.secondary)
                             }
                         }
@@ -496,7 +499,7 @@ struct CustomizeSettings: View {
                 VStack(alignment: .leading, spacing: 6) {
                     let e = Estimate(Estimate.closed(choice))
                     Text("Peso stimato: \(e.sizeText) · Batteria: \(e.energyText)").font(.caption.weight(.semibold))
-                    Text("Septem contiene solo il codice dei moduli che scegli. Se cambi, si riscarica da GitHub con i moduli scelti e si riapre da solo (circa un minuto). I tuoi dati restano anche se togli un modulo: se lo rimetti ritrovi tutto.")
+                    Text("Septem contiene solo il codice dei moduli che scegli. Quando togli un modulo il suo codice viene cancellato dal Mac e l'app si ricompila senza; i suoi dati (in ~/Library/Application Support/Septem) restano, così se lo rimetti ritrovi tutto. Per aggiungerne uno Septem scarica solo quello che serve. Ci vuole circa un minuto e poi si riapre da solo.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -509,7 +512,7 @@ struct CustomizeSettings: View {
                 HStack {
                     Spacer()
                     Button("Annulla") { choice = installed }
-                    Button("Applica e reinstalla Septem") {
+                    Button(applyTitle) {
                         Feature.saveChoice(choice)
                         Updater.shared.reinstall()
                     }
@@ -519,6 +522,35 @@ struct CustomizeSettings: View {
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
+    }
+}
+
+extension CustomizeSettings {
+    private var adding: [Feature] { Feature.allCases.filter { Estimate.closed(choice).contains($0) && !$0.installed } }
+    private var removing: [Feature] { Feature.allCases.filter { !Estimate.closed(choice).contains($0) && $0.installed } }
+
+    var applyTitle: String {
+        var parts: [String] = []
+        if !adding.isEmpty { parts.append("aggiungi \(adding.count)") }
+        if !removing.isEmpty { parts.append("togli \(removing.count)") }
+        return "Applica (" + parts.joined(separator: ", ") + ")"
+    }
+
+    @ViewBuilder func badge(for f: Feature) -> some View {
+        let on = Estimate.closed(choice).contains(f)
+        if f.installed && on {
+            tag("installato", 0.12)
+        } else if f.installed && !on {
+            tag("da togliere", 0.25).foregroundStyle(.red)
+        } else if !f.installed && on {
+            tag("da aggiungere", 0.25).foregroundStyle(.green)
+        }
+    }
+
+    private func tag(_ text: String, _ alpha: Double) -> some View {
+        Text(text.uppercased()).font(.system(size: 8, weight: .heavy)).tracking(0.6)
+            .padding(.horizontal, 5).padding(.vertical, 2)
+            .background(Capsule().fill(Color.primary.opacity(alpha * 0.5)))
     }
 }
 
