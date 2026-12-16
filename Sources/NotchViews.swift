@@ -275,10 +275,16 @@ struct PeekView: View {
         case .github(let title, let subtitle, let ok):
             HStack(spacing: 10) {
                 let color: Color = ok == true ? .green : (ok == false ? Color(red: 1, green: 0.42, blue: 0.4) : .white.opacity(0.6))
-                ZStack {
-                    Circle().fill(color.opacity(0.18))
-                    Image(systemName: ok == true ? "checkmark" : (ok == false ? "xmark" : "stop.fill"))
+                ZStack(alignment: .bottomTrailing) {
+                    #if GITHUB
+                    GitHubGlyph(size: 28)
+                    #else
+                    Circle().fill(color.opacity(0.18)).frame(width: 28, height: 28)
+                    #endif
+                    Image(systemName: ok == true ? "checkmark.circle.fill" : (ok == false ? "xmark.circle.fill" : "stop.circle.fill"))
                         .font(.system(size: 13, weight: .bold)).foregroundStyle(color)
+                        .background(Circle().fill(Color.black).padding(-1.5))
+                        .offset(x: 4, y: 4)
                         .symbolEffect(.bounce, value: title)
                 }
                 .frame(width: 30, height: 30)
@@ -396,6 +402,10 @@ struct ExpandedView: View {
                     Group {
                         if t == .claude {
                             ClaudeGlyph(size: 15, dim: c.tab != t)
+                        } else if t == .github {
+                            #if GITHUB
+                            GitHubGlyph(size: 14, dim: c.tab != t)
+                            #endif
                         } else {
                             Image(systemName: t.symbol)
                                 .font(.system(size: 12, weight: .semibold))

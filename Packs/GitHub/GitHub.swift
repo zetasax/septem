@@ -248,6 +248,30 @@ final class GitHubMonitor: ObservableObject {
     }
 }
 
+// MARK: - Logo di GitHub (il marchio di Octicons, licenza MIT), come icona "template" che prende il colore del testo
+
+let githubMarkImage: NSImage? = {
+    guard let d = Data(base64Encoded: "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"), let img = NSImage(data: d) else { return nil }
+    img.isTemplate = true
+    return img
+}()
+
+struct GitHubGlyph: View {
+    var size: CGFloat = 15
+    var dim = false
+    var body: some View {
+        Group {
+            if let img = githubMarkImage {
+                Image(nsImage: img).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+            } else {
+                Image(systemName: "arrow.triangle.branch").resizable().aspectRatio(contentMode: .fit)
+            }
+        }
+        .frame(width: size, height: size)
+        .foregroundStyle(dim ? Color.white.opacity(0.45) : Color.white)
+    }
+}
+
 // MARK: - Scheda nel notch
 
 struct GitHubTab: View {
@@ -257,7 +281,7 @@ struct GitHubTab: View {
     var body: some View {
         if !gh.configured {
             VStack(spacing: 8) {
-                Image(systemName: "arrow.triangle.branch").font(.system(size: 22, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
+                GitHubGlyph(size: 26)
                 Text("Scrivi il tuo nome utente GitHub").font(.system(size: 13, weight: .semibold))
                 Text("Vedrai i tuoi repository e le build qui nel notch").font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
                 pill("Apri le impostazioni", action: openSettings)
@@ -274,7 +298,7 @@ struct GitHubTab: View {
     private var list: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Image(systemName: "arrow.triangle.branch").font(.system(size: 11, weight: .bold))
+                GitHubGlyph(size: 13)
                 Text("GITHUB").font(.system(size: 9, weight: .heavy)).tracking(0.8)
                 Text("@\(gh.user)").font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.45)).lineLimit(1)
                 Spacer(minLength: 6)
