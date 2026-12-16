@@ -1,0 +1,19 @@
+name: Compila Septem
+on:
+  push:
+    branches: [main, pacchetti]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  moduli:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compila con tutte le combinazioni di moduli
+        run: |
+          bash scripts/check-packs.sh | tee out.txt
+          grep -q " 0 con errori" out.txt
+      - name: Compila l'installer
+        run: |
+          SDK="$(xcrun --sdk macosx --show-sdk-path)"
+          xcrun swiftc -typecheck -swift-version 5 -target "$(uname -m)-apple-macos14.0" -sdk "${SDK}" -parse-as-library Installer/SeptemInstaller.swift
