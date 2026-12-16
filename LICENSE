@@ -1,21 +1,40 @@
-MIT License
+Septem Personal Use License
+Copyright (c) 2026 the author of Septem (github.com/zetasax). All rights reserved.
 
-Copyright (c) 2026 Septem
+Septem is source-available, not open source. You may read the code, but the
+rights below are the only ones you get.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+YOU MAY
+  1. Download, install and use Septem for free, for your own personal and
+     non-commercial use.
+  2. Read the source code, for example to check what the app does.
+  3. Change the code only for your own private use on your own devices,
+     without sharing the changed version with anyone.
+  4. Fork this repository on GitHub only to propose changes back to it
+     (pull requests). By sending a contribution you agree that it may be used
+     in Septem under this license.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+YOU MAY NOT, without written permission from the author
+  5. Copy, publish, share or distribute Septem or any part of its code,
+     changed or unchanged, except through this repository.
+  6. Release your own app, fork or product based on Septem's code or design.
+  7. Sell Septem, use it commercially, or offer it as part of a paid service.
+  8. Use the name "Septem", its logo or its icon for anything that is not
+     this project.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+NO WARRANTY
+  Septem is provided "as is", without warranty of any kind. The author is not
+  liable for any damage or loss arising from its use.
+
+ENDING
+  If you break these terms, your permission to use Septem ends automatically.
+
+Copies of Septem 1.1 obtained before this license was published remain under
+the MIT license they were given with.
+
+---
+
+In breve (italiano): puoi scaricare e usare Septem gratis per uso personale e
+leggerne il codice. Non puoi ripubblicarlo, distribuirlo, venderlo o farne
+una tua versione, né usare il nome o il logo di Septem, senza il permesso
+scritto dell'autore.

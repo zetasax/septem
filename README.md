@@ -94,11 +94,13 @@ Dal logo di Septem nella barra in alto → **Aggiorna Septem…** (Septem ti avv
 
 **La mia scuola non c'è nell'archivio.** Apri una [issue](https://github.com/zetasax/septem/issues) con il nome della scuola e il dominio email degli studenti.
 
-**Voglio contribuire.** Pull request benvenute. Si compila con `bash build.sh`: serve solo `swiftc`, niente Xcode.
+**Posso usare il codice per un'app mia?** No: Septem è gratis da usare e il codice è visibile, ma non si può copiare, ripubblicare o vendere. Dettagli nella [licenza](LICENSE).
+
+**Voglio contribuire.** Le pull request sono benvenute. Si compila con `bash build.sh`: serve solo `swiftc`, niente Xcode.
 
 ---
 
 <p align="center">
   <img src="docs/icon.png" width="64" alt=""><br>
-  <sub>Fatta da uno studente IB per gli studenti IB. Licenza MIT.<br>Non affiliata all'International Baccalaureate Organization. Le immagini sono illustrazioni dell'interfaccia.</sub>
+  <sub>Fatta da uno studente IB per gli studenti IB. © 2026 Septem: gratis per uso personale, tutti i diritti riservati.<br>Non affiliata all'International Baccalaureate Organization. Le immagini sono illustrazioni dell'interfaccia.</sub>
 </p>
