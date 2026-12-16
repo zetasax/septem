@@ -20,12 +20,22 @@ struct WSSpace: Codable, Identifiable, Equatable {
     var symbol: String
     var colorHex: String?          // nil = i colori di Septem
     var separateData: Bool         // cookie e accessi solo suoi
+    var theme: WSTheme? = nil      // tema a gradiente (Workspaces Pro)
+    var collapsed: Bool? = nil     // salvate nascoste (clic sul nome dello spazio)
 
     static let normale = WSSpace(id: UUID(uuidString: "5E97E000-5EC2-4E70-8000-000000000001") ?? UUID(),
                                  name: "Normale", symbol: "globe", colorHex: nil, separateData: false)
     // Stesso identificativo dello "spazio segreto" di prima: gli accessi fatti restano.
     static let privata = WSSpace(id: UUID(uuidString: "5E97E000-5EC2-4E70-8000-000000000002") ?? UUID(),
                                  name: "Privata", symbol: "eye.slash.fill", colorHex: nil, separateData: true)
+}
+
+/// Tema di uno spazio: fino a 3 colori in gradiente, intensità, grana e chiaro/scuro.
+struct WSTheme: Codable, Equatable {
+    var colors: [String]
+    var intensity: Double = 0.6
+    var grain: Double = 0.25
+    var mode: Int = 0              // 0 automatico (colori di Septem), 1 chiaro, 2 scuro
 }
 
 // MARK: - Schede
@@ -162,6 +172,8 @@ final class WorkspacesModel: ObservableObject {
     @Published var selected: [UUID?] = [nil, nil]
     /// Schede affiancate nello schermo diviso, per spazio (Workspaces Pro).
     @Published var split: [[UUID]] = [[], []]
+    /// Schermo diviso in verticale, per spazio (Workspaces Pro).
+    @Published var splitVertical: [Int: Bool] = [:]
     @Published var current = 0
     @Published var drag: CGFloat = 0
     @Published var address = ""
@@ -395,6 +407,18 @@ final class WorkspacesModel: ObservableObject {
     }
 }
 
+// MARK: - Colore del testo nella barra (Workspaces Pro lo adatta al tema dello spazio)
+
+private struct WSInkKey: EnvironmentKey {
+    static var defaultValue: Color { Palette.ink }
+}
+extension EnvironmentValues {
+    var wsInk: Color {
+        get { self[WSInkKey.self] }
+        set { self[WSInkKey.self] = newValue }
+    }
+}
+
 // MARK: - Icone dei siti
 
 /// Le icone dei siti (favicon): prese dalla pagina la prima volta che la apri e tenute sul Mac,
@@ -471,6 +495,8 @@ final class WSIcons: ObservableObject {
 
 /// L'icona di un sito, oppure la sua iniziale finché l'icona non arriva.
 struct WSFavicon: View {
+    private let inkEnv = Environment(\.wsInk)
+    private var ink: Color { inkEnv.wrappedValue }
     let host: String
     var size: CGFloat = 16
     var highlighted = false
@@ -485,10 +511,10 @@ struct WSFavicon: View {
             } else {
                 ZStack {
                     RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
-                        .fill(Palette.ink.opacity(highlighted ? 0.9 : 0.14))
+                        .fill(ink.opacity(highlighted ? 0.9 : 0.14))
                     Text(String(host.first ?? "•").uppercased())
                         .font(.system(size: size * 0.58, weight: .bold, design: .rounded))
-                        .foregroundStyle(highlighted ? Palette.paper : Palette.ink.opacity(0.75))
+                        .foregroundStyle(highlighted ? Palette.paper : ink.opacity(0.75))
                 }
                 .frame(width: size, height: size)
             }
@@ -517,7 +543,8 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
     let pro = WSPro()
     #endif
 
-    static let sidebarWidth: CGFloat = 250
+    /// Larghezza della barra (Workspaces Pro la fa trascinare dal bordo).
+    static var sidebarWidth: CGFloat = 250
 
     var isOpen: Bool { window?.isVisible == true || window?.isMiniaturized == true }
 
@@ -583,7 +610,11 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
             deleteFolder: { [weak self] f in self?.model.deleteFolder(f) },
             clearToday: { [weak self] in self?.clearToday() },
             command: { [weak self] cmd in self?.perform(cmd) }))
-        let host = NSHostingView(rootView: sidebar)
+        #if WORKSPACESPRO
+        let host = NSHostingView(rootView: AnyView(WSProSidebar(model: model, actions: sidebar.actions, controller: self)))
+        #else
+        let host = NSHostingView(rootView: AnyView(sidebar))
+        #endif
         host.sizingOptions = []
         let r = WSRootView(sidebar: host)
         w.contentView = r
@@ -641,6 +672,9 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
         }
         root.show(views)
         root.sidebarHidden = model.sidebarHidden
+        #if WORKSPACESPRO
+        decorate(tab)
+        #endif
         // Negli spazi con accessi separati il titolo non rivela niente (Mission Control, menu Finestra…).
         window?.title = model.space.separateData ? "Septem" : (tab?.displayTitle ?? "Workspaces")
         model.save()
@@ -671,6 +705,7 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
         web.allowsBackForwardNavigationGestures = true
         web.allowsMagnification = true
         web.underPageBackgroundColor = Palette.paperNS
+        web.isInspectable = true      // Safari › Sviluppo › questo Mac
         return web
     }
 
@@ -678,7 +713,11 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
 
     func newTab(url: String = "") {
         let t = WSTab(url: url, title: "")
+        #if WORKSPACESPRO
+        model.tabs[model.current].insert(t, at: 0)      // le più recenti in alto
+        #else
         model.tabs[model.current].append(t)
+        #endif
         model.selected[model.current] = t.id
         render()
         if url.isEmpty { model.focusAddress += 1 }
@@ -997,10 +1036,22 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
             target = dir.appendingPathComponent(ext.isEmpty ? "\(base) \(n)" : "\(base) \(n).\(ext)")
             n += 1
         }
+        #if WORKSPACESPRO
+        downloadStarted(download, name: target.lastPathComponent, path: target)
+        #endif
         completionHandler(target)
     }
 
+    func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+        #if WORKSPACESPRO
+        downloadEnded(download, failed: true)
+        #endif
+    }
+
     func downloadDidFinish(_ download: WKDownload) {
+        #if WORKSPACESPRO
+        downloadEnded(download, failed: false)
+        #endif
         // Fa "saltare" la pila Download nel Dock, come Safari.
         DistributedNotificationCenter.default().post(name: .init("com.apple.DownloadFileFinished"),
                                                      object: FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0].path)
@@ -1078,6 +1129,25 @@ final class WSRootView: NSView {
     private var shown: [NSView] = []
     private var dividers: [NSView] = []
     private(set) var overlay: NSView?
+    /// Sfondo a tutta finestra dietro barra e pagina (il tema dello spazio, Workspaces Pro).
+    var backdrop: NSView? {
+        didSet {
+            oldValue?.removeFromSuperview()
+            if let b = backdrop { b.frame = bounds; b.autoresizingMask = [.width, .height]; addSubview(b, positioned: .below, relativeTo: nil) }
+        }
+    }
+    /// Maniglia per allargare la barra (Workspaces Pro).
+    var handle: NSView? { didSet { oldValue?.removeFromSuperview(); if let h = handle { addSubview(h) }; needsLayout = true } }
+    /// Pagine affiancate una sopra l'altra invece che una accanto all'altra.
+    var vertical = false { didSet { if vertical != oldValue { needsLayout = true } } }
+    /// Bordo a strisce della modalità sviluppo.
+    var devOutline = false {
+        didSet {
+            guard devOutline != oldValue else { return }
+            content.layer?.borderWidth = devOutline ? 3 : 0
+            content.layer?.borderColor = NSColor.systemYellow.cgColor
+        }
+    }
     /// Barra nascosta che ricompare quando il mouse va sul bordo sinistro (Workspaces Pro).
     var peeking = false { didSet { if peeking != oldValue { needsLayout = true } } }
     var sidebarHidden = false { didSet { needsLayout = true } }
@@ -1099,6 +1169,9 @@ final class WSRootView: NSView {
         content.layer?.backgroundColor = Palette.paperNS.blended(withFraction: 0.06, of: Palette.inkNS)?.cgColor
         sidebar.layer?.backgroundColor = nil
     }
+
+    /// La card della pagina (per le catture e i controlli sopra le pagine).
+    var contentView: NSView { content }
 
     /// Mostra una pagina, o fino a quattro affiancate (schermo diviso).
     func show(_ views: [NSView]) {
@@ -1151,18 +1224,30 @@ final class WSRootView: NSView {
         let inset: CGFloat = sidebarHidden ? 0 : 8
         content.frame = NSRect(x: w, y: inset, width: bounds.width - w - inset, height: bounds.height - inset * 2)
         content.layer?.cornerRadius = sidebarHidden ? 0 : 10
-        // pagine affiancate con 6 punti tra una e l'altra
+        // pagine affiancate (o una sopra l'altra) con 6 punti tra una e l'altra
         let n = CGFloat(max(1, shown.count))
         let gap: CGFloat = shown.count > 1 ? 6 : 0
-        let each = (content.bounds.width - gap * (n - 1)) / n
+        let total = vertical ? content.bounds.height : content.bounds.width
+        let each = (total - gap * (n - 1)) / n
         for (i, v) in shown.enumerated() {
-            v.frame = NSRect(x: CGFloat(i) * (each + gap), y: 0, width: each, height: content.bounds.height)
+            let off = CGFloat(i) * (each + gap)
+            v.frame = vertical
+                ? NSRect(x: 0, y: content.bounds.height - off - each, width: content.bounds.width, height: each)
+                : NSRect(x: off, y: 0, width: each, height: content.bounds.height)
             v.autoresizingMask = shown.count == 1 ? [.width, .height] : []
             v.layer?.cornerRadius = shown.count > 1 ? 8 : 0
             v.layer?.masksToBounds = shown.count > 1
         }
         for (i, d) in dividers.enumerated() {
-            d.frame = NSRect(x: CGFloat(i + 1) * (each + gap) - gap, y: 0, width: gap, height: content.bounds.height)
+            let off = CGFloat(i + 1) * (each + gap) - gap
+            d.frame = vertical
+                ? NSRect(x: 0, y: content.bounds.height - off - gap, width: content.bounds.width, height: gap)
+                : NSRect(x: off, y: 0, width: gap, height: content.bounds.height)
+        }
+        backdrop?.frame = bounds
+        if let h = handle {
+            h.isHidden = sidebarHidden
+            h.frame = NSRect(x: width - 3, y: 0, width: 8, height: bounds.height)
         }
         overlay?.frame = bounds
         // la barra sta sopra la pagina, l'overlay sopra tutto
@@ -1337,6 +1422,8 @@ struct WSSidebar: View {
 }
 
 struct WSTabList: View {
+    private let inkEnv = Environment(\.wsInk)
+    private var ink: Color { inkEnv.wrappedValue }
     @ObservedObject var model: WorkspacesModel
     let space: Int
     var actions: WSActions
@@ -1355,7 +1442,7 @@ struct WSTabList: View {
                         Text("Nuova scheda").font(.system(size: 12))
                         Spacer()
                     }
-                    .foregroundStyle(Palette.ink.opacity(0.45))
+                    .foregroundStyle(ink.opacity(0.45))
                     .padding(.horizontal, 8).frame(height: 30)
                     .contentShape(Rectangle())
                 }
@@ -1388,13 +1475,13 @@ struct WSTabList: View {
 
     private var todayHeader: some View {
         HStack(spacing: 8) {
-            Rectangle().fill(Palette.ink.opacity(0.12)).frame(height: 1)
-            Text("OGGI").font(.system(size: 9, weight: .heavy)).tracking(1).foregroundStyle(Palette.ink.opacity(0.35))
+            Rectangle().fill(ink.opacity(0.12)).frame(height: 1)
+            Text("OGGI").font(.system(size: 9, weight: .heavy)).tracking(1).foregroundStyle(ink.opacity(0.35))
                 .fixedSize()
-            Rectangle().fill(Palette.ink.opacity(0.12)).frame(height: 1)
+            Rectangle().fill(ink.opacity(0.12)).frame(height: 1)
             if !model.tabs[space].isEmpty {
                 Button(action: actions.clearToday) {
-                    Text("Pulisci").font(.system(size: 10, weight: .medium)).foregroundStyle(Palette.ink.opacity(0.4))
+                    Text("Pulisci").font(.system(size: 10, weight: .medium)).foregroundStyle(ink.opacity(0.4))
                 }
                 .buttonStyle(.plain)
                 .help("Chiude tutte le schede temporanee")
@@ -1411,6 +1498,8 @@ struct WSTabList: View {
 
 /// Zona dove lasciare le schede trascinate (si illumina quando ci passi sopra).
 struct WSDropZone: View {
+    private let inkEnv = Environment(\.wsInk)
+    private var ink: Color { inkEnv.wrappedValue }
     var height: CGFloat
     var actions: WSActions
     var target: WSDrop
@@ -1422,12 +1511,12 @@ struct WSDropZone: View {
         ZStack {
             if let label {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Palette.ink.opacity(over ? 0.6 : 0.18), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.ink.opacity(over ? 0.08 : 0)))
-                Text(label).font(.system(size: 11)).foregroundStyle(Palette.ink.opacity(over ? 0.8 : 0.35))
+                    .strokeBorder(ink.opacity(over ? 0.6 : 0.18), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ink.opacity(over ? 0.08 : 0)))
+                Text(label).font(.system(size: 11)).foregroundStyle(ink.opacity(over ? 0.8 : 0.35))
                     .multilineTextAlignment(.center).padding(.horizontal, 10)
             } else if over {
-                VStack { Capsule().fill(Palette.ink.opacity(0.8)).frame(height: 2); Spacer() }
+                VStack { Capsule().fill(ink.opacity(0.8)).frame(height: 2); Spacer() }
             }
         }
         .frame(maxWidth: .infinity)
@@ -1441,6 +1530,8 @@ struct WSDropZone: View {
 }
 
 struct WSFolderRow: View {
+    private let inkEnv = Environment(\.wsInk)
+    private var ink: Color { inkEnv.wrappedValue }
     @ObservedObject var folder: WSFolder
     @ObservedObject var model: WorkspacesModel
     let space: Int
@@ -1453,7 +1544,7 @@ struct WSFolderRow: View {
         VStack(spacing: 2) {
             HStack(spacing: 8) {
                 Image(systemName: folder.open ? "folder.fill" : "folder")
-                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.ink.opacity(0.7))
+                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(ink.opacity(0.7))
                     .frame(width: 18)
                 if model.renaming == folder.id {
                     TextField("Nome cartella", text: Binding(get: { folder.name }, set: { folder.name = $0 }))
@@ -1462,19 +1553,19 @@ struct WSFolderRow: View {
                         .onSubmit { model.renaming = nil }
                         .onAppear { DispatchQueue.main.async { focus.wrappedValue = true } }
                 } else {
-                    Text(folder.name).font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.ink.opacity(0.85)).lineLimit(1)
+                    Text(folder.name).font(.system(size: 12, weight: .medium)).foregroundStyle(ink.opacity(0.85)).lineLimit(1)
                 }
                 Spacer(minLength: 4)
                 if !folder.open && !folder.tabs.isEmpty {
                     Text("\(folder.tabs.count)").font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Palette.ink.opacity(0.35))
+                        .foregroundStyle(ink.opacity(0.35))
                 }
-                Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(Palette.ink.opacity(0.3))
+                Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(ink.opacity(0.3))
                     .rotationEffect(.degrees(folder.open ? 90 : 0))
             }
             .padding(.horizontal, 8)
             .frame(height: 30)
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Palette.ink.opacity(over ? 0.12 : 0)))
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(ink.opacity(over ? 0.12 : 0)))
             .contentShape(Rectangle())
             .onTapGesture { withAnimation(Theme.snappy) { folder.open.toggle() } }
             .draggable(folder.id.uuidString)
@@ -1499,7 +1590,7 @@ struct WSFolderRow: View {
                         .padding(.leading, 14)
                 }
                 if folder.tabs.isEmpty {
-                    Text("Trascina qui le schede").font(.system(size: 11)).foregroundStyle(Palette.ink.opacity(0.3))
+                    Text("Trascina qui le schede").font(.system(size: 11)).foregroundStyle(ink.opacity(0.3))
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 40).frame(height: 24)
                 }
             }
@@ -1508,6 +1599,8 @@ struct WSFolderRow: View {
 }
 
 struct WSTabRow: View {
+    private let inkEnv = Environment(\.wsInk)
+    private var ink: Color { inkEnv.wrappedValue }
     @ObservedObject var tab: WSTab
     @ObservedObject var model: WorkspacesModel
     let space: Int
@@ -1545,14 +1638,14 @@ struct WSTabRow: View {
                     .onAppear { DispatchQueue.main.async { focus.wrappedValue = true } }
             } else {
                 Text(tab.displayTitle).font(.system(size: 12, weight: selected ? .medium : .regular))
-                    .foregroundStyle(Palette.ink.opacity(selected ? 1 : (pinned && tab.webView == nil ? 0.55 : 0.7))).lineLimit(1)
+                    .foregroundStyle(ink.opacity(selected ? 1 : (pinned && tab.webView == nil ? 0.55 : 0.7))).lineLimit(1)
             }
             Spacer(minLength: 4)
             if tab.playing {
-                Image(systemName: "speaker.wave.2.fill").font(.system(size: 9)).foregroundStyle(Palette.ink.opacity(0.5))
+                Image(systemName: "speaker.wave.2.fill").font(.system(size: 9)).foregroundStyle(ink.opacity(0.5))
             }
             if tab.wandered && (hover || selected) {
-                Text("/").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(Palette.ink.opacity(0.35))
+                Text("/").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(ink.opacity(0.35))
                     .help("Hai lasciato l'indirizzo salvato: clic sull'icona per tornarci")
             }
             if tab.loading {
@@ -1560,7 +1653,7 @@ struct WSTabRow: View {
             }
             if hover || selected {
                 Button { actions.close(tab) } label: {
-                    Image(systemName: pinned ? "minus" : "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Palette.ink.opacity(0.5))
+                    Image(systemName: pinned ? "minus" : "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(ink.opacity(0.5))
                         .frame(width: 16, height: 16).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -1570,12 +1663,12 @@ struct WSTabRow: View {
         .padding(.horizontal, 8)
         .frame(height: 32)
         .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
-            .fill(Palette.ink.opacity(selected ? 0.13 : (hover ? 0.06 : 0))))
+            .fill(ink.opacity(selected ? 0.13 : (hover ? 0.06 : 0))))
         .overlay(alignment: .leading) {
-            if inSplit { Capsule().fill(Palette.ink.opacity(0.6)).frame(width: 2, height: 16).offset(x: -3) }
+            if inSplit { Capsule().fill(ink.opacity(0.6)).frame(width: 2, height: 16).offset(x: -3) }
         }
         .overlay(alignment: .top) {
-            if over { Capsule().fill(Palette.ink.opacity(0.85)).frame(height: 2).offset(y: -1) }
+            if over { Capsule().fill(ink.opacity(0.85)).frame(height: 2).offset(y: -1) }
         }
         .contentShape(Rectangle())
         .gesture(TapGesture().modifiers(.option).onEnded { actions.command("split:\(tab.id.uuidString)") })
@@ -1583,7 +1676,7 @@ struct WSTabRow: View {
         .onHover { hover = $0 }
         .draggable(tab.id.uuidString) {
             Text(tab.displayTitle).font(.system(size: 12)).padding(.horizontal, 10).padding(.vertical, 6)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Palette.ink.opacity(0.2)))
+                .background(RoundedRectangle(cornerRadius: 8).fill(ink.opacity(0.2)))
         }
         .dropDestination(for: String.self) { items, _ in
             actions.drop(items, target); return true

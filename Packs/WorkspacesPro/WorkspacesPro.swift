@@ -5,17 +5,10 @@ import Carbon
 
 // MARK: - Workspaces Pro
 //
-// Tutto quello che serve per usare Workspaces come browser principale:
-//  • Spazi illimitati, ognuno con nome, icona, colore e (se vuoi) accessi separati
-//  • Preferiti in alto, uguali in tutti gli spazi (⌘1…⌘9)
-//  • Barra comandi (⌘T / ⌘K): schede aperte, cronologia, archivio, comandi, ricerca
-//  • Schermo diviso fino a 4 schede (⌥clic su una scheda)
-//  • Anteprima: i link aperti dai preferiti e dalle salvate si aprono sopra, senza perdere il posto
-//  • Archivio automatico delle schede di "Oggi" che non guardi da 12 ore (si ritrovano nella barra comandi)
-//  • Ritocchi: CSS tuo per ogni sito (testo più grande, colori, larghezza da lettura…)
-//  • Mini player nella barra quando una scheda nascosta suona
-//  • Finestrina veloce da qualsiasi app (⌥⌘N) · ⇧⌘C copia indirizzo · ⇧⌘T riapri scheda chiusa
-//  • La barra nascosta (⌘S) ricompare portando il mouse sul bordo sinistro
+// Il browser completo di Septem, costruito sul modello studiato in "Ricreare il browser Arc"
+// (nomi e grafica di Septem). Questo file: stato, comandi, tastiera, archivio, schermo diviso,
+// sbircia, finestrella, ritocchi, media, modalità sviluppo. Le viste stanno in WSProUI.swift
+// (barra, temi, editor) e WSProTools.swift (barra comandi, ⌃Tab, raccolta, controlli sito, trova, cattura).
 
 @MainActor
 final class WSPro {
@@ -23,17 +16,39 @@ final class WSPro {
     lazy var archive = WSArchive()
     lazy var history = WSHistory()
     let boosts = WSBoosts()
+    let downloads = WSDownloads()
+    var downloadMap: [ObjectIdentifier: UUID] = [:]
     var hotKey: WSHotKey?
-    var little: WSLittleWindow?
+    var littles: [WSLittleWindow] = []
     var media: WSMediaHandler?
+    var zap: WSZapHandler?
     var edgeMonitor: Any?
+    var flagsMonitor: Any?
+    var clickMonitor: Any?
     var toast: NSView?
     var toastTask: Task<Void, Never>?
+    var floating: [String: NSView] = [:]          // barra trova, controlli dello schermo diviso
+    var mru: [UUID] = []                          // schede usate di recente (⌃Tab)
+    var snaps: [UUID: NSImage] = [:]
+    var mediaInfo: [UUID: (video: Bool, title: String, artist: String)] = [:]
+    var switcher: WSSwitcherState?
+    var devHosts: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "wsDevHosts") ?? [])
+    var noPiP: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "wsNoPiP") ?? [])
+    var commandMode: WSCommandBar.Mode?
 
     static let archiveHoursKey = "wsArchiveHours"
+    static var archiveHours: Double {
+        let v = UserDefaults.standard.double(forKey: archiveHoursKey)
+        return v > 0 ? v : 12
+    }
+
+    func saveFlags() {
+        UserDefaults.standard.set(Array(devHosts), forKey: "wsDevHosts")
+        UserDefaults.standard.set(Array(noPiP), forKey: "wsNoPiP")
+    }
 }
 
-// MARK: - Dati: archivio, cronologia, ritocchi
+// MARK: - Dati: archivio, cronologia, download
 
 struct WSArchived: Codable, Identifiable, Equatable {
     var id = UUID()
@@ -53,11 +68,15 @@ final class WSArchive {
         guard !a.url.isEmpty else { return }
         items.removeAll { $0.url == a.url }
         items.insert(a, at: 0)
-        if items.count > 500 { items.removeLast(items.count - 500) }
+        if items.count > 800 { items.removeLast(items.count - 800) }
         Storage.save(items, file)
     }
     func remove(_ id: UUID) {
         items.removeAll { $0.id == id }
+        Storage.save(items, file)
+    }
+    func clear() {
+        items = []
         Storage.save(items, file)
     }
 }
@@ -85,8 +104,8 @@ final class WSHistory {
         var v = visits[url] ?? WSVisit(url: url, title: title, date: Date(), count: 0)
         v.count += 1; v.date = Date(); if !title.isEmpty { v.title = title }
         visits[url] = v
-        if visits.count > 1500 {
-            let keep = visits.values.sorted { $0.date > $1.date }.prefix(1200)
+        if visits.count > 2000 {
+            let keep = visits.values.sorted { $0.date > $1.date }.prefix(1600)
             visits = Dictionary(keep.map { ($0.url, $0) }, uniquingKeysWith: { a, _ in a })
         }
         saveWork?.cancel()
@@ -97,12 +116,8 @@ final class WSHistory {
         DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: w)
     }
 
-    func search(_ q: String, limit: Int) -> [WSVisit] {
-        let q = q.lowercased()
-        return visits.values
-            .filter { $0.url.lowercased().contains(q) || $0.title.lowercased().contains(q) }
-            .sorted { ($0.count, $0.date) > ($1.count, $1.date) }
-            .prefix(limit).map { $0 }
+    func recent(_ limit: Int) -> [WSVisit] {
+        visits.values.sorted { $0.date > $1.date }.prefix(limit).map { $0 }
     }
 
     func clear() {
@@ -111,12 +126,83 @@ final class WSHistory {
     }
 }
 
-struct WSBoost: Codable, Equatable {
-    var css: String
-    var on: Bool
+struct WSDownloadItem: Identifiable, Equatable {
+    let id = UUID()
+    var name: String
+    var path: URL?
+    var done = false
+    var failed = false
+    var date = Date()
 }
 
-/// I ritocchi: un po' di CSS tuo per un sito.
+@MainActor
+final class WSDownloads: ObservableObject {
+    @Published var items: [WSDownloadItem] = []
+}
+
+// MARK: - Ritocchi (per sito)
+
+struct WSBoost: Codable, Equatable {
+    var on = true
+    var css = ""
+    var js = ""
+    var hue: Double = 0              // gradi
+    var saturation: Double = 1
+    var contrast: Double = 1
+    var brightness: Double = 1
+    var invert = false
+    var font = ""                    // "", "system", "serif", "mono", "rounded"
+    var zoom: Double = 1             // 0,9 … 1,5
+    var textCase = 0                 // 0 normale, 1 MAIUSCOLO, 2 minuscolo
+    var zaps: [String] = []
+
+    init() {}
+
+    // I ritocchi salvati prima avevano solo css/on: i campi mancanti prendono il valore di base.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        on = try c.decodeIfPresent(Bool.self, forKey: .on) ?? true
+        css = try c.decodeIfPresent(String.self, forKey: .css) ?? ""
+        js = try c.decodeIfPresent(String.self, forKey: .js) ?? ""
+        hue = try c.decodeIfPresent(Double.self, forKey: .hue) ?? 0
+        saturation = try c.decodeIfPresent(Double.self, forKey: .saturation) ?? 1
+        contrast = try c.decodeIfPresent(Double.self, forKey: .contrast) ?? 1
+        brightness = try c.decodeIfPresent(Double.self, forKey: .brightness) ?? 1
+        invert = try c.decodeIfPresent(Bool.self, forKey: .invert) ?? false
+        font = try c.decodeIfPresent(String.self, forKey: .font) ?? ""
+        zoom = try c.decodeIfPresent(Double.self, forKey: .zoom) ?? 1
+        textCase = try c.decodeIfPresent(Int.self, forKey: .textCase) ?? 0
+        zaps = try c.decodeIfPresent([String].self, forKey: .zaps) ?? []
+    }
+
+    var isEmpty: Bool {
+        css.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && js.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && hue == 0 && saturation == 1 && contrast == 1 && brightness == 1 && !invert && font.isEmpty
+            && zoom == 1 && textCase == 0 && zaps.isEmpty
+    }
+
+    /// Tutto il ritocco come CSS.
+    var fullCSS: String {
+        var out: [String] = []
+        var f: [String] = []
+        if invert { f.append("invert(1) hue-rotate(180deg)") }
+        if hue != 0 { f.append("hue-rotate(\(Int(hue))deg)") }
+        if saturation != 1 { f.append(String(format: "saturate(%.2f)", saturation)) }
+        if contrast != 1 { f.append(String(format: "contrast(%.2f)", contrast)) }
+        if brightness != 1 { f.append(String(format: "brightness(%.2f)", brightness)) }
+        if !f.isEmpty { out.append("html { filter: \(f.joined(separator: " ")) !important; }") }
+        if invert { out.append("img, video, picture, canvas, iframe, svg image { filter: invert(1) hue-rotate(180deg) !important; }") }
+        let fonts = ["system": "-apple-system, system-ui, sans-serif", "serif": "ui-serif, 'New York', Georgia, serif",
+                     "mono": "ui-monospace, Menlo, monospace", "rounded": "ui-rounded, 'SF Pro Rounded', system-ui, sans-serif"]
+        if let fam = fonts[font] { out.append("body, body *:not(code):not(pre):not([class*=icon]) { font-family: \(fam) !important; }") }
+        if textCase == 1 { out.append("body { text-transform: uppercase !important; }") }
+        if textCase == 2 { out.append("body { text-transform: lowercase !important; }") }
+        if !zaps.isEmpty { out.append(zaps.joined(separator: ",\n") + " { display: none !important; }") }
+        if !css.isEmpty { out.append(css) }
+        return out.joined(separator: "\n")
+    }
+}
+
 @MainActor
 final class WSBoosts {
     private(set) var map: [String: WSBoost]
@@ -124,54 +210,107 @@ final class WSBoosts {
     init() { map = Storage.load([String: WSBoost].self, "workspaces-boosts.json") ?? [:] }
 
     func set(_ host: String, _ b: WSBoost?) {
-        map[host] = (b?.css.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) ? nil : b
+        map[host] = (b?.isEmpty ?? true) ? nil : b
         Storage.save(map, file)
     }
 
-    /// Mappa host → CSS attivo, come JSON per lo script iniettato nelle pagine.
-    var json: String {
-        let active = map.filter { $0.value.on }.mapValues { $0.css }
+    /// host → CSS attivo, come JSON per lo script iniettato nelle pagine.
+    var cssJSON: String {
+        let active = map.filter { $0.value.on }.mapValues { $0.fullCSS }
         guard let d = try? JSONSerialization.data(withJSONObject: active), let s = String(data: d, encoding: .utf8) else { return "{}" }
         return s
     }
 
     static let presets: [(String, String)] = [
-        ("Testo più grande", "html { font-size: 112% !important; }"),
-        ("Font di sistema", "* { font-family: -apple-system, system-ui, sans-serif !important; }"),
         ("Larghezza da lettura", "body { max-width: 780px !important; margin: 0 auto !important; }"),
-        ("Colori invertiti", "html { filter: invert(1) hue-rotate(180deg); } img, video, picture, canvas { filter: invert(1) hue-rotate(180deg); }"),
-        ("Bianco e nero", "html { filter: grayscale(1); }"),
         ("Niente animazioni", "*, *::before, *::after { animation: none !important; transition: none !important; }"),
+        ("Link sottolineati", "a { text-decoration: underline !important; }"),
+        ("Bianco e nero", "html { filter: grayscale(1) !important; }"),
     ]
 }
 
-// MARK: - Audio delle pagine (per il mini player)
+// MARK: - Script delle pagine
 
-/// La pagina avvisa quando parte o si ferma un audio/video: niente controlli continui, zero batteria.
-final class WSMediaHandler: NSObject, WKScriptMessageHandler {
-    weak var controller: WorkspacesWindowController?
-
-    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        MainActor.assumeIsolated {
-            let playing = (message.body as? Bool) ?? false
-            guard let c = controller, let web = message.webView, let t = c.tab(for: web) else { return }
-            t.playing = playing
-            if playing { c.model.lastMedia = t.id }
-            c.model.objectWillChange.send()
-        }
-    }
-
-    static let script = """
-    (function(){function send(){try{var p=Array.prototype.some.call(document.querySelectorAll('video,audio'),function(m){return !m.paused&&!m.ended&&!m.muted&&m.currentTime>0});window.webkit.messageHandlers.septemMedia.postMessage(p)}catch(e){}}
+enum WSScripts {
+    /// La pagina avvisa quando parte o si ferma un audio/video: niente controlli continui, zero batteria.
+    static let media = """
+    (function(){function send(){try{var l=document.querySelectorAll('video,audio');var p=Array.prototype.some.call(l,function(m){return !m.paused&&!m.ended&&!m.muted&&m.currentTime>0});var v=Array.prototype.some.call(document.querySelectorAll('video'),function(m){return !m.paused&&!m.ended});var md=navigator.mediaSession&&navigator.mediaSession.metadata;window.webkit.messageHandlers.septemMedia.postMessage({playing:p,video:v,title:md?(md.title||''):'',artist:md?(md.artist||''):''})}catch(e){}}
     ['play','playing','pause','ended','volumechange','emptied'].forEach(function(n){document.addEventListener(n,send,true)});})();
     """
 
     static let toggle = """
     (function(){var l=Array.prototype.slice.call(document.querySelectorAll('video,audio'));var m=l.find(function(x){return !x.paused})||l[0];if(!m)return;if(m.paused){m.play()}else{m.pause()}})();
     """
+
+    static let pip = """
+    (function(){var v=Array.prototype.slice.call(document.querySelectorAll('video')).find(function(x){return !x.paused})||document.querySelector('video');if(!v)return 'none';try{if(document.pictureInPictureElement){document.exitPictureInPicture();return 'off'}if(v.requestPictureInPicture){v.requestPictureInPicture();return 'on'}if(v.webkitSetPresentationMode){v.webkitSetPresentationMode('picture-in-picture');return 'on'}}catch(e){return 'error'}return 'none'})();
+    """
+
+    /// Badge non letti: "(3) Inbox" → 3.
+    static func badge(_ title: String) -> Int? {
+        guard title.hasPrefix("("), let end = title.firstIndex(of: ")") else { return nil }
+        return Int(title[title.index(after: title.startIndex)..<end])
+    }
+
+    /// File JSON leggibili (modalità sviluppo e non solo).
+    static let json = """
+    (function(){if(document.contentType!=='application/json')return;try{var j=JSON.parse(document.body.innerText);document.body.innerHTML='';var pre=document.createElement('pre');pre.style.cssText='font:12px ui-monospace,Menlo,monospace;white-space:pre-wrap;padding:18px;margin:0';pre.textContent=JSON.stringify(j,null,2);document.body.appendChild(pre)}catch(e){}})();
+    """
+
+    /// Zap: evidenzia l'elemento sotto il mouse, clic = nascondi (Esc per finire).
+    static let zap = """
+    (function(){if(window.__septemZap)return;window.__septemZap=1;
+    var box=document.createElement('div');box.style.cssText='position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #ff453a;background:rgba(255,69,58,.14);border-radius:5px;transition:all .06s';document.documentElement.appendChild(box);
+    function sel(e){if(e.id)return '#'+CSS.escape(e.id);var p=[];while(e&&e.nodeType===1&&e!==document.body&&e!==document.documentElement){var s=e.tagName.toLowerCase();if(e.classList.length)s+='.'+Array.prototype.slice.call(e.classList,0,2).map(function(c){return CSS.escape(c)}).join('.');var par=e.parentNode;if(par&&par.children){var same=Array.prototype.filter.call(par.children,function(x){return x.tagName===e.tagName});if(same.length>1)s+=':nth-of-type('+(same.indexOf(e)+1)+')'}p.unshift(s);if(par&&par.id){p.unshift('#'+CSS.escape(par.id));break}e=par}return p.join(' > ')}
+    function mv(ev){var r=ev.target.getBoundingClientRect();box.style.left=r.left+'px';box.style.top=r.top+'px';box.style.width=r.width+'px';box.style.height=r.height+'px'}
+    function ck(ev){ev.preventDefault();ev.stopPropagation();var s=sel(ev.target);ev.target.style.setProperty('display','none','important');window.webkit.messageHandlers.septemZap.postMessage(s)}
+    function kd(ev){if(ev.key==='Escape'){ev.preventDefault();end()}}
+    function end(){document.removeEventListener('mousemove',mv,true);document.removeEventListener('click',ck,true);document.removeEventListener('keydown',kd,true);box.remove();window.__septemZap=0;window.webkit.messageHandlers.septemZap.postMessage('__fine')}
+    document.addEventListener('mousemove',mv,true);document.addEventListener('click',ck,true);document.addEventListener('keydown',kd,true);})();
+    """
+
+    static func boostCSS(_ json: String) -> String {
+        """
+        (function(){var b=\(json);var h=location.hostname.replace(/^www\\./,'');var c=b[h];var s=document.getElementById('septem-ritocco');if(!c){if(s)s.remove();return}if(!s){s=document.createElement('style');s.id='septem-ritocco';(document.head||document.documentElement).appendChild(s)}s.textContent=c})();
+        """
+    }
 }
 
-// MARK: - Scorciatoia globale (⌥⌘N) per la finestrina, senza permessi speciali
+/// Messaggi delle pagine sull'audio: niente riferimenti forti, la pagina non tiene in vita Workspaces.
+final class WSMediaHandler: NSObject, WKScriptMessageHandler {
+    weak var controller: WorkspacesWindowController?
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        MainActor.assumeIsolated {
+            guard let c = controller, let web = message.webView, let t = c.tab(for: web) else { return }
+            let body = message.body as? [String: Any] ?? [:]
+            let playing = body["playing"] as? Bool ?? false
+            t.playing = playing
+            if playing { c.model.lastMedia = t.id }
+            c.pro.mediaInfo[t.id] = (body["video"] as? Bool ?? false, body["title"] as? String ?? "", body["artist"] as? String ?? "")
+            c.model.objectWillChange.send()
+        }
+    }
+}
+
+/// Lo Zap manda il selettore dell'elemento cliccato: finisce nel ritocco del sito.
+final class WSZapHandler: NSObject, WKScriptMessageHandler {
+    weak var controller: WorkspacesWindowController?
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        MainActor.assumeIsolated {
+            guard let c = controller, let web = message.webView, let s = message.body as? String,
+                  let host = web.url?.host?.replacingOccurrences(of: "www.", with: "") else { return }
+            if s == "__fine" { c.toastMessage("Zap finito: lo trovi in Ritocca questo sito"); return }
+            var b = c.pro.boosts.map[host] ?? WSBoost()
+            if !b.zaps.contains(s) { b.zaps.append(s) }
+            b.on = true
+            c.pro.boosts.set(host, b)
+        }
+    }
+}
+
+// MARK: - Scorciatoia globale (⌥⌘N) per la finestrella, senza permessi speciali
 
 final class WSHotKey {
     private var ref: EventHotKeyRef?
@@ -199,19 +338,35 @@ final class WSHotKey {
 
 extension WorkspacesWindowController {
 
-    /// All'avvio di Septem: registra la scorciatoia della finestrina (se attiva).
+    /// All'avvio di Septem: registra la scorciatoia della finestrella (se attiva).
     func startPro() {
         guard UserDefaults.standard.object(forKey: "wsLittleHotKey") == nil || UserDefaults.standard.bool(forKey: "wsLittleHotKey") else { return }
         WSHotKey.action = { [weak self] in
-            MainActor.assumeIsolated { self?.toggleLittle() }
+            MainActor.assumeIsolated { self?.newLittle() }
         }
         pro.hotKey = WSHotKey(keyCode: 45, modifiers: UInt32(cmdKey | optionKey))   // ⌥⌘N
     }
 
     /// Quando la finestra viene creata.
     func setupPro() {
+        if let w = UserDefaults.standard.object(forKey: "wsSidebarWidth") as? Double { Self.sidebarWidth = CGFloat(min(420, max(190, w))) }
+        root?.backdrop = NSHostingView(rootView: WSThemeBackdrop(model: model))
+        root?.handle = WSResizeHandle { [weak self] w in
+            Self.sidebarWidth = min(420, max(190, w))
+            UserDefaults.standard.set(Double(Self.sidebarWidth), forKey: "wsSidebarWidth")
+            self?.root?.needsLayout = true
+        }
         pro.edgeMonitor = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] e in
             MainActor.assumeIsolated { self?.edgeMoved(e) }
+            return e
+        }
+        pro.flagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] e in
+            MainActor.assumeIsolated { self?.flagsChanged(e) }
+            return e
+        }
+        // un clic su una pagina affiancata la rende quella attiva (barra indirizzo, ⌘L, cattura…)
+        pro.clickMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] e in
+            MainActor.assumeIsolated { self?.splitClick(e) }
             return e
         }
     }
@@ -226,58 +381,176 @@ extension WorkspacesWindowController {
         else if root.peeking && x > Self.sidebarWidth + 24 { root.peeking = false }
     }
 
-    /// Script di ogni pagina: ritocchi e avvisi dell'audio.
+    private func splitClick(_ e: NSEvent) {
+        guard let window, e.window === window, let root else { return }
+        let s = model.current
+        guard model.split[s].count > 1 else { return }
+        let p = root.contentView.convert(e.locationInWindow, from: nil)
+        for id in model.split[s] {
+            if let t = model.allTabs(s).first(where: { $0.id == id }), let w = t.webView, w.superview === root.contentView,
+               w.frame.contains(p), model.selected[s] != id {
+                model.selected[s] = id
+                model.address = t.url
+                model.objectWillChange.send()
+                noteShown(t)
+            }
+        }
+    }
+
+    /// Script di ogni pagina: ritocchi, avvisi dell'audio, zap, JSON leggibile.
     func configurePro(_ config: WKWebViewConfiguration) {
         let ucc = config.userContentController
-        let boost = """
-        (function(){var b=\(pro.boosts.json);var h=location.hostname.replace(/^www\\./,'');var c=b[h];if(!c)return;var s=document.getElementById('septem-ritocco')||document.createElement('style');s.id='septem-ritocco';s.textContent=c;(document.head||document.documentElement).appendChild(s);})();
-        """
-        ucc.addUserScript(WKUserScript(source: boost, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
-        ucc.addUserScript(WKUserScript(source: WSMediaHandler.script, injectionTime: .atDocumentEnd, forMainFrameOnly: false))
-        if pro.media == nil {
-            let h = WSMediaHandler()
-            h.controller = self
-            pro.media = h
+        ucc.addUserScript(WKUserScript(source: WSScripts.boostCSS(pro.boosts.cssJSON), injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        ucc.addUserScript(WKUserScript(source: WSScripts.media, injectionTime: .atDocumentEnd, forMainFrameOnly: false))
+        ucc.addUserScript(WKUserScript(source: WSScripts.json, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        // il JS dei ritocchi: uno script per sito, così un errore in uno non rompe gli altri
+        for (host, b) in pro.boosts.map where b.on && !b.js.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            guard let hostJSON = try? JSONSerialization.data(withJSONObject: [host]), let h = String(data: hostJSON, encoding: .utf8) else { continue }
+            let src = "if(location.hostname.replace(/^www\\./,'')===\(h)[0]){try{(function(){\n\(b.js)\n})()}catch(e){console.error(e)}}"
+            ucc.addUserScript(WKUserScript(source: src, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         }
+        if pro.media == nil { let h = WSMediaHandler(); h.controller = self; pro.media = h }
+        if pro.zap == nil { let h = WSZapHandler(); h.controller = self; pro.zap = h }
         if let h = pro.media { ucc.add(h, name: "septemMedia") }
+        if let h = pro.zap { ucc.add(h, name: "septemZap") }
     }
 
     func didFinishPro(_ web: WKWebView) {
-        guard let t = tab(for: web), let s = model.space(of: t) ?? (model.isFavorite(t) ? 0 : nil),
-              !model.spaces[s].separateData, let u = web.url?.absoluteString else { return }
+        guard let t = tab(for: web) else { return }
+        if let b = pro.boosts.map[t.host], b.on, b.zoom != 1 { web.pageZoom = b.zoom }
+        guard let s = model.space(of: t) ?? (model.isFavorite(t) ? 0 : nil),
+              model.spaces.indices.contains(s), !model.spaces[s].separateData, let u = web.url?.absoluteString else { return }
         pro.history.visit(u, title: web.title ?? "")
+    }
+
+    func downloadStarted(_ d: WKDownload, name: String, path: URL) {
+        let item = WSDownloadItem(name: name, path: path)
+        pro.downloads.items.insert(item, at: 0)
+        pro.downloadMap[ObjectIdentifier(d)] = item.id
+        toastMessage("Download: \(name)")
+    }
+
+    func downloadEnded(_ d: WKDownload, failed: Bool) {
+        guard let id = pro.downloadMap[ObjectIdentifier(d)], let i = pro.downloads.items.firstIndex(where: { $0.id == id }) else { return }
+        pro.downloads.items[i].done = !failed
+        pro.downloads.items[i].failed = failed
+    }
+
+    /// Dopo ogni render: tema, modalità sviluppo, controlli dello schermo diviso, schede recenti, PiP.
+    func decorate(_ tab: WSTab?) {
+        root?.devOutline = tab.map { isDev($0.host) } ?? false
+        root?.vertical = model.splitVertical[model.current] ?? false
+        if let tab { noteShown(tab) }
+        updateSplitControls()
+        let look = WSLook(model.space)
+        window?.appearance = NSAppearance(named: look.dark ? .darkAqua : .aqua)
+        // PiP automatico: se lasci una scheda con un video che va, prova a staccarlo (alcuni siti non lo permettono)
+        if let last = pro.mru.dropFirst().first, last != tab?.id,
+           let t = model.everyTab.first(where: { $0.id == last }), t.playing, pro.mediaInfo[t.id]?.video == true,
+           !pro.noPiP.contains(t.host), UserDefaults.standard.object(forKey: "wsAutoPiP") as? Bool ?? true {
+            t.webView?.evaluateJavaScript(WSScripts.pip, completionHandler: nil)
+        }
+    }
+
+    func noteShown(_ t: WSTab) {
+        if pro.mru.first != t.id {
+            pro.mru.removeAll { $0 == t.id }
+            pro.mru.insert(t.id, at: 0)
+            if pro.mru.count > 30 { pro.mru.removeLast() }
+        }
+        t.lastShown = Date()
+        // un'anteprima per il selettore ⌃Tab
+        if let w = t.webView, w.bounds.width > 10 {
+            let cfg = WKSnapshotConfiguration()
+            cfg.snapshotWidth = NSNumber(value: 360)
+            w.takeSnapshot(with: cfg) { [weak self] img, _ in
+                MainActor.assumeIsolated { if let img { self?.pro.snaps[t.id] = img } }
+            }
+        }
+    }
+
+    func isDev(_ host: String) -> Bool {
+        if pro.devHosts.contains(host) { return true }
+        return host == "localhost" || host == "127.0.0.1" || host == "[::1]" || host.hasSuffix(".local") || host.hasSuffix(".test") || host.hasSuffix(".localhost")
     }
 
     // MARK: Comandi
 
     func performPro(_ cmd: String) {
-        let parts = cmd.split(separator: ":").map(String.init)
+        let parts = cmd.split(separator: ":", maxSplits: 1).map(String.init)
         guard let name = parts.first else { return }
         let arg = parts.count > 1 ? parts[1] : ""
+        let cur = model.currentTab
         switch name {
         case "newSpace": editSpace(nil)
         case "editSpace": if let i = Int(arg) { editSpace(i) }
         case "deleteSpace": if let i = Int(arg) { deleteSpace(i) }
+        case "focusSpace": if let i = Int(arg) { switchSpace(to: i) }
         case "favorite": if let id = UUID(uuidString: arg) { toggleFavorite(id) }
         case "split": if let id = UUID(uuidString: arg) { toggleSplit(id) }
-        case "unsplit": model.split[model.current] = []; render()
-        case "commandBar": openCommandBar()
-        case "archive": openCommandBar(mode: .archive)
+        case "splitAdd": splitAdd()
+        case "splitRemove": if let t = cur { toggleSplit(t.id) }
+        case "splitAxis": model.splitVertical[model.current] = !(model.splitVertical[model.current] ?? false); render()
+        case "unsplit": model.split[model.current] = []; model.changed(); render()
+        case "commandBar": openCommandBar(.newTab)
+        case "editURL": openCommandBar(.edit)
+        case "actions": openCommandBar(.actions)
+        case "history": openCommandBar(.history)
+        case "archive", "library": openLibrary(.archive)
+        case "downloads": openLibrary(.downloads)
+        case "captures": openLibrary(.captures)
+        case "boosts": openLibrary(.boosts)
+        case "spaces": openLibrary(.spaces)
         case "boost": editBoost()
-        case "little": toggleLittle()
+        case "zap": startZap()
+        case "siteControls": openSiteControls()
+        case "little": newLittle()
         case "copyURL": copyURL()
+        case "copyMarkdown": copyURL(markdown: true)
+        case "pasteGo": pasteAndGo()
         case "reopen": reopenClosed()
-        case "mediaToggle": if let id = UUID(uuidString: arg), let t = model.everyTab.first(where: { $0.id == id }) {
-            t.webView?.evaluateJavaScript(WSMediaHandler.toggle, completionHandler: nil)
-        }
+        case "clearToday": clearToday()
+        case "tidy": tidyToday()
+        case "devMode": toggleDev()
+        case "find": showFind()
+        case "capture": startCapture()
+        case "captureVisible": captureVisible()
+        case "pip": cur?.webView?.evaluateJavaScript(WSScripts.pip, completionHandler: nil)
+        case "reload": reload()
+        case "hardReload": cur?.webView?.reloadFromOrigin()
+        case "stop": cur?.webView?.stopLoading()
+        case "print": printPage()
+        case "zoomIn": if let w = cur?.webView { w.pageZoom = min(3, w.pageZoom + 0.1) }
+        case "zoomOut": if let w = cur?.webView { w.pageZoom = max(0.5, w.pageZoom - 0.1) }
+        case "zoomReset": cur?.webView?.pageZoom = 1
+        case "pin": if let t = cur { togglePin(t) }
+        case "duplicate": if let t = cur, !t.url.isEmpty { newTab(url: t.url) }
+        case "resetTab": if let home = cur?.pinnedURL { go(home) }
+        case "replacePin":
+            if let t = cur, t.pinnedURL != nil { t.pinnedURL = t.url; model.changed(); toastMessage("Indirizzo salvato aggiornato") }
+        case "rename": if let t = cur { model.renaming = t.id }
+        case "archiveTab": if let t = cur { close(t) }
+        case "mediaToggle":
+            if let id = UUID(uuidString: arg), let t = model.everyTab.first(where: { $0.id == id }) {
+                t.webView?.evaluateJavaScript(WSScripts.toggle, completionHandler: nil)
+            }
+        case "mediaPiP":
+            if let id = UUID(uuidString: arg), let t = model.everyTab.first(where: { $0.id == id }) {
+                t.webView?.evaluateJavaScript(WSScripts.pip, completionHandler: nil)
+            }
         case "mediaGo": if let id = UUID(uuidString: arg) { reveal(id) }
         case "mediaClose":
             if let id = model.lastMedia, let t = model.everyTab.first(where: { $0.id == id }), t.playing {
-                t.webView?.evaluateJavaScript(WSMediaHandler.toggle, completionHandler: nil)
+                t.webView?.evaluateJavaScript(WSScripts.toggle, completionHandler: nil)
             }
             model.lastMedia = nil
         case "moveToSpace":
-            if let id = UUID(uuidString: arg), parts.count > 2, let i = Int(parts[2]) { moveTab(id, toSpace: i) }
+            let more = arg.split(separator: ":").map(String.init)
+            if let id = UUID(uuidString: more.first ?? ""), more.count > 1, let i = Int(more[1]) { moveTab(id, toSpace: i) }
+        case "theme": editSpace(model.current)
+        case "collapse":
+            model.spaces[model.current].collapsed = !(model.spaces[model.current].collapsed ?? false)
+            model.changed()
         default: break
         }
     }
@@ -285,13 +558,49 @@ extension WorkspacesWindowController {
     func handleProKey(_ e: NSEvent) -> Bool {
         let mods = e.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let key = e.charactersIgnoringModifiers?.lowercased() ?? ""
-        if e.keyCode == 53, root?.overlay != nil { closeOverlay(); return true }          // Esc
+        // ⌃Tab: selettore delle schede recenti
+        if e.keyCode == 48, mods == .control || mods == [.control, .shift] {
+            switcherStep(mods.contains(.shift) ? -1 : 1)
+            return true
+        }
+        if pro.switcher != nil {
+            if mods == .control, key == "w" { switcherCloseCurrent(); return true }
+            if e.keyCode == 50, mods.contains(.control) { switcherStep(-1); return true }     // ⌃`
+            if e.keyCode == 53 { endSwitcher(commit: false); return true }
+        }
+        if e.keyCode == 53 {                                   // Esc
+            if root?.overlay != nil { closeOverlay(); return true }
+            if pro.floating["find"] != nil { hideFind(); return true }
+            return false
+        }
         if mods == .command {
             switch key {
-            case "t", "k": openCommandBar(); return true
-            case "1", "2", "3", "4", "5", "6", "7", "8", "9":
-                if let n = Int(key), model.favorites.indices.contains(n - 1) { select(model.favorites[n - 1]); return true }
+            case "t":
+                if pro.commandMode == .newTab { closeOverlay() } else { openCommandBar(.newTab) }
+                return true
+            case "l":
+                if pro.commandMode == .edit { closeOverlay() } else { openCommandBar(.edit) }
+                return true
+            case "k": openCommandBar(.newTab); return true
+            case "y": openCommandBar(.history); return true
+            case "f": showFind(); return true
+            case "g": findNext(forward: true); return true
+            case "p": printPage(); return true
+            case "o":
+                if let peek = root?.overlay as? WSPeekHost { peek.expand(); return true }
                 return false
+            case "w":
+                if root?.overlay != nil { closeOverlay(); return true }
+                return false
+            case ".": model.currentTab?.webView?.stopLoading(); return true
+            case "=", "+": performPro("zoomIn"); return true
+            case "-": performPro("zoomOut"); return true
+            case "0": performPro("zoomReset"); return true
+            case "1", "2", "3", "4", "5", "6", "7", "8", "9":
+                let list = model.allTabs(model.current).filter { !$0.url.isEmpty || $0.webView != nil }
+                guard let n = Int(key), !list.isEmpty else { return false }
+                select(n == 9 || !list.indices.contains(n - 1) ? list[list.count - 1] : list[n - 1])
+                return true
             default: break
             }
         }
@@ -299,11 +608,78 @@ extension WorkspacesWindowController {
             switch key {
             case "c": copyURL(); return true
             case "t": reopenClosed(); return true
+            case "k": clearToday(); return true
+            case "l": openLibrary(.archive); return true
+            case "j": openLibrary(.downloads); return true
+            case "r": model.currentTab?.webView?.reloadFromOrigin(); return true
+            case "g": findNext(forward: false); return true
+            case "2", "@": startCapture(); return true
             default: break
             }
         }
-        if mods == [.command, .option], key == "n" { toggleLittle(); return true }
+        if mods == [.command, .shift, .option], key == "c" { copyURL(markdown: true); return true }
+        if mods == [.command, .option] {
+            if key == "n" { newLittle(); return true }
+            if key == "v" { pasteAndGo(); return true }
+            if e.keyCode == 126 { cycleTab(-1); return true }    // ⌘⌥↑
+            if e.keyCode == 125 { cycleTab(1); return true }     // ⌘⌥↓
+        }
+        if mods == .control, key == "d" { toggleDev(); return true }
+        if mods == [.control, .shift] {
+            switch key {
+            case "=", "+": splitAdd(); return true
+            case "-", "_": if let t = model.currentTab { toggleSplit(t.id) }; return true
+            case "1", "!": focusPane(0); return true
+            case "2", "@": focusPane(1); return true
+            case "3", "#": focusPane(2); return true
+            case "4", "$": focusPane(3); return true
+            case "[", "{": focusPane(delta: -1); return true
+            case "]", "}": focusPane(delta: 1); return true
+            default: break
+            }
+        }
         return false
+    }
+
+    // MARK: ⌃Tab
+
+    private func switcherStep(_ d: Int) {
+        if pro.switcher == nil {
+            let all = model.everyTab
+            let list = pro.mru.compactMap { id in all.first { $0.id == id } }.filter { !$0.url.isEmpty }.prefix(5)
+            guard list.count > 1 else { return }
+            let st = WSSwitcherState(tabs: Array(list), index: 1, snaps: pro.snaps)
+            pro.switcher = st
+            // il riquadro compare solo se tieni premuto ⌃ (un tocco veloce torna alla scheda di prima)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, let st = self.pro.switcher, NSEvent.modifierFlags.contains(.control) else { return }
+                    self.root?.setOverlay(NSHostingView(rootView: WSSwitcherView(state: st, look: WSLook(self.model.space))))
+                }
+            }
+            return
+        }
+        guard let st = pro.switcher, !st.tabs.isEmpty else { return }
+        st.index = (st.index + d + st.tabs.count) % st.tabs.count
+    }
+
+    private func flagsChanged(_ e: NSEvent) {
+        if pro.switcher != nil, !e.modifierFlags.contains(.control) { endSwitcher(commit: true) }
+    }
+
+    private func switcherCloseCurrent() {
+        guard let st = pro.switcher, st.tabs.indices.contains(st.index) else { return }
+        let t = st.tabs.remove(at: st.index)
+        close(t)
+        if st.tabs.isEmpty { endSwitcher(commit: false) } else { st.index = min(st.index, st.tabs.count - 1) }
+    }
+
+    func endSwitcher(commit: Bool) {
+        guard let st = pro.switcher else { return }
+        pro.switcher = nil
+        if root?.overlay is NSHostingView<WSSwitcherView> { root?.setOverlay(nil) }
+        guard commit, st.tabs.indices.contains(st.index) else { return }
+        reveal(st.tabs[st.index].id)
     }
 
     // MARK: Preferiti, spazi, schermo diviso
@@ -312,6 +688,7 @@ extension WorkspacesWindowController {
         if model.favorites.contains(where: { $0.id == id }) {
             model.move(id, to: .pinned(before: nil))
         } else {
+            guard model.favorites.count < 12 else { toastMessage("Al massimo 12 preferiti"); return }
             model.move(id, to: .favorite)
         }
         render()
@@ -333,38 +710,93 @@ extension WorkspacesWindowController {
             } else if list.count < 4 {
                 list.append(id)
             } else {
-                toastMessage("Al massimo 4 schede affiancate")
+                toastMessage("Al massimo 4 pagine affiancate")
                 return
             }
-            if !list.contains(model.selected[s] ?? UUID()) { model.selected[s] = list.first }
         }
         model.split[s] = list
+        if !list.isEmpty, !list.contains(model.selected[s] ?? UUID()) { model.selected[s] = list.first }
         model.changed()
         render()
+    }
+
+    /// ⌃⇧= : affianca una scheda nuova a quella attuale.
+    func splitAdd() {
+        let s = model.current
+        guard let cur = model.selected[s] else { newTab(); return }
+        if model.split[s].count >= 4 { toastMessage("Al massimo 4 pagine affiancate"); return }
+        let t = WSTab(url: "", title: "")
+        model.tabs[s].insert(t, at: 0)
+        model.split[s] = model.split[s].isEmpty ? [cur, t.id] : model.split[s] + [t.id]
+        model.selected[s] = t.id
+        render()
+        openCommandBar(.edit)
+    }
+
+    func focusPane(_ i: Int) {
+        let list = model.split[model.current]
+        guard list.indices.contains(i), let t = model.allTabs(model.current).first(where: { $0.id == list[i] }) else { return }
+        select(t)
+        window?.makeFirstResponder(t.webView)
+    }
+
+    func focusPane(delta: Int) {
+        let list = model.split[model.current]
+        guard !list.isEmpty else { return }
+        let i = list.firstIndex(of: model.selected[model.current] ?? UUID()) ?? 0
+        focusPane((i + delta + list.count) % list.count)
     }
 
     /// Le pagine da affiancare, se la scheda scelta è in uno schermo diviso.
     func splitViews() -> [NSView] {
         let s = model.current
         model.split[s].removeAll { id in !model.allTabs(s).contains { $0.id == id } }
+        if model.split[s].count < 2 { model.split[s] = [] }
         let list = model.split[s]
         guard list.count >= 2, let sel = model.selected[s], list.contains(sel) else { return [] }
         return list.compactMap { id in
-            guard let t = model.allTabs(s).first(where: { $0.id == id }), !t.url.isEmpty || t.webView != nil else { return nil }
+            guard let t = model.allTabs(s).first(where: { $0.id == id }) else { return nil }
+            if t.url.isEmpty && t.webView == nil {
+                let blank = makeWebView(space: s)
+                t.attach(blank)
+                blank.loadHTMLString("<html></html>", baseURL: nil)
+            }
             t.lastShown = Date()
             return webView(for: t, space: s)
         }
     }
 
+    var splitActive: Bool {
+        let s = model.current
+        guard model.split[s].count >= 2, let sel = model.selected[s] else { return false }
+        return model.split[s].contains(sel)
+    }
+
+    /// Una piccola barra sopra lo schermo diviso: gira, aggiungi, separa.
+    private func updateSplitControls() {
+        guard splitActive, let root else {
+            pro.floating["split"]?.removeFromSuperview()
+            pro.floating["split"] = nil
+            return
+        }
+        let v = (pro.floating["split"] as? NSHostingView<WSSplitControls>) ?? NSHostingView(rootView: WSSplitControls(controller: self))
+        v.rootView = WSSplitControls(controller: self)
+        let c = root.contentView.frame
+        v.frame = NSRect(x: c.midX - 60, y: c.maxY - 34, width: 120, height: 26)
+        v.autoresizingMask = [.minXMargin, .maxXMargin, .minYMargin]
+        if v.superview == nil { root.addSubview(v) }
+        pro.floating["split"] = v
+    }
+
     func moveTab(_ id: UUID, toSpace i: Int) {
         guard model.spaces.indices.contains(i), i != model.current,
               case .tab(let t)? = model.detach(id, in: model.current) else { return }
-        // gli spazi con accessi diversi non condividono la pagina: la ricarico nel nuovo profilo
-        if model.spaces[i].separateData != model.space.separateData || model.spaces[i].separateData { t.sleep() }
+        // spazi con accessi diversi non condividono la pagina: la ricarico nel nuovo profilo
+        if model.spaces[i].separateData || model.space.separateData { t.sleep() }
         t.pinnedURL = nil
-        model.tabs[i].append(t)
+        model.tabs[i].insert(t, at: 0)
         model.split[model.current].removeAll { $0 == id }
-        if model.selected[model.current] == id { model.selected[model.current] = model.tabs[model.current].last?.id }
+        if model.selected[model.current] == id { model.selected[model.current] = model.tabs[model.current].first?.id }
         model.changed()
         render()
         toastMessage("Spostata in \(model.spaces[i].name)")
@@ -379,15 +811,16 @@ extension WorkspacesWindowController {
             model.selected[s] = id
         }
         render()
-        show()
+        if window?.isVisible != true { show() }
     }
 
-    private func editSpace(_ index: Int?) {
+    func editSpace(_ index: Int?) {
         guard let window else { return }
         let existing = index.map { model.spaces[$0] }
-        let sheet = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 380), styleMask: [.titled], backing: .buffered, defer: false)
-        let view = WSSpaceEditor(space: existing ?? WSSpace(id: UUID(), name: "", symbol: "star.fill", colorHex: nil, separateData: false),
-                                 isNew: existing == nil) { [weak self, weak sheet] result in
+        let sheet = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
+        let start = existing ?? WSSpace(id: UUID(), name: "", symbol: "star.fill", colorHex: nil, separateData: false,
+                                        theme: WSTheme(colors: ["#7C8CFF", "#FF7AB6"]))
+        let view = WSSpaceEditor(space: start, isNew: existing == nil) { [weak self, weak sheet] result in
             guard let self else { return }
             if let sheet { window.endSheet(sheet) }
             guard let result else { return }
@@ -412,10 +845,11 @@ extension WorkspacesWindowController {
         a.addButton(withTitle: "Elimina"); a.addButton(withTitle: "Annulla")
         guard a.runModal() == .alertFirstButtonReturn else { return }
         model.removeSpace(i)
+        model.splitVertical = [:]
         render()
     }
 
-    // MARK: Archivio automatico
+    // MARK: Oggi: archivio automatico, riordina
 
     func archive(_ t: WSTab, space s: Int) {
         guard !t.url.isEmpty, model.spaces.indices.contains(s) else { return }
@@ -423,9 +857,7 @@ extension WorkspacesWindowController {
     }
 
     func archiveOldTabs() {
-        let hours = UserDefaults.standard.object(forKey: WSPro.archiveHoursKey) as? Double ?? 12
-        guard hours > 0 else { return }
-        let limit = Date().addingTimeInterval(-hours * 3600)
+        let limit = Date().addingTimeInterval(-WSPro.archiveHours * 3600)
         var changed = false
         for s in 0..<model.count {
             let visible = Set(model.split[s] + [model.selected[s]].compactMap { $0 })
@@ -436,6 +868,9 @@ extension WorkspacesWindowController {
                 changed = true
             }
         }
+        // finestrelle dimenticate da più di 6 ore
+        for l in pro.littles where l.lastUsed < Date().addingTimeInterval(-6 * 3600) && !l.window.isVisible { l.discard() }
+        pro.littles.removeAll { $0.discarded }
         if changed { model.changed() }
     }
 
@@ -446,12 +881,38 @@ extension WorkspacesWindowController {
         newTab(url: a.url)
     }
 
+    /// Riordina Oggi per sito (in locale, niente AI): le schede dello stesso sito finiscono vicine.
+    func tidyToday() {
+        let s = model.current
+        let groups = Dictionary(grouping: model.tabs[s]) { $0.host }
+        let order = model.tabs[s].map(\.host).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        withAnimation(Theme.spring) {
+            model.tabs[s] = order.flatMap { groups[$0] ?? [] }
+        }
+        model.changed()
+        toastMessage("Schede riordinate per sito")
+    }
+
+    /// Titolo breve quando salvi una scheda: "Titolo – Sito" → "Titolo".
+    static func shortTitle(_ title: String) -> String? {
+        for sep in [" – ", " — ", " | ", " - ", " · "] {
+            if let r = title.range(of: sep, options: .backwards) {
+                let head = String(title[..<r.lowerBound]).trimmingCharacters(in: .whitespaces)
+                if head.count >= 3 { return head }
+            }
+        }
+        return nil
+    }
+
     // MARK: Schede chiuse, indirizzo, avvisi
 
     func rememberClosed(_ t: WSTab) {
         guard !t.url.isEmpty else { return }
-        pro.closed.append((t.url, t.displayTitle, model.space(of: t) ?? model.current))
-        if pro.closed.count > 30 { pro.closed.removeFirst() }
+        let s = model.space(of: t) ?? model.current
+        pro.closed.append((t.url, t.displayTitle, s))
+        if pro.closed.count > 40 { pro.closed.removeFirst() }
+        // chiudere una scheda di Oggi la mette in archivio
+        if model.tabs.indices.contains(s), model.tabs[s].contains(where: { $0.id == t.id }) { archive(t, space: s) }
     }
 
     func reopenClosed() {
@@ -460,69 +921,99 @@ extension WorkspacesWindowController {
         newTab(url: last.url)
     }
 
-    func copyURL() {
-        guard let u = model.currentTab?.url, !u.isEmpty else { return }
+    /// Copia l'indirizzo senza i parametri di tracciamento (utm_, fbclid, gclid…).
+    func copyURL(markdown: Bool = false) {
+        guard let t = model.currentTab, !t.url.isEmpty else { return }
+        var u = t.url
+        if var c = URLComponents(string: t.url) {
+            c.queryItems = c.queryItems?.filter { q in
+                let n = q.name.lowercased()
+                return !(n.hasPrefix("utm_") || ["fbclid", "gclid", "mc_eid", "igshid", "si", "ref_src"].contains(n))
+            }
+            if c.queryItems?.isEmpty == true { c.queryItems = nil }
+            u = c.url?.absoluteString ?? u
+        }
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(u, forType: .string)
-        toastMessage("Indirizzo copiato")
+        NSPasteboard.general.setString(markdown ? "[\(t.displayTitle)](\(u))" : u, forType: .string)
+        toastMessage(markdown ? "Link Markdown copiato" : "Indirizzo copiato")
+    }
+
+    func pasteAndGo() {
+        guard let s = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty,
+              let u = Self.url(from: s) else { return }
+        newTab(url: u.absoluteString)
+    }
+
+    func toggleDev() {
+        guard let t = model.currentTab, !t.host.isEmpty else { return }
+        if pro.devHosts.contains(t.host) { pro.devHosts.remove(t.host) } else { pro.devHosts.insert(t.host) }
+        pro.saveFlags()
+        render()
+        toastMessage(isDev(t.host) ? "Modalità sviluppo · Inspector da Safari › Sviluppo" : "Modalità sviluppo spenta")
+    }
+
+    func printPage() {
+        guard let w = model.currentTab?.webView, let window else { return }
+        let op = w.printOperation(with: NSPrintInfo.shared)
+        op.view?.frame = w.bounds
+        op.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil)
     }
 
     func toastMessage(_ text: String) {
         guard let root else { return }
         pro.toast?.removeFromSuperview()
         let v = NSHostingView(rootView: WSToast(text: text))
-        v.frame = NSRect(x: (root.bounds.width - 260) / 2, y: 26, width: 260, height: 40)
+        let c = root.contentView.frame
+        v.frame = NSRect(x: c.midX - 190, y: c.minY + 22, width: 380, height: 40)
         v.autoresizingMask = [.minXMargin, .maxXMargin]
         root.addSubview(v)
         pro.toast = v
         pro.toastTask?.cancel()
         pro.toastTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: 1_600_000_000)
+            try? await Task.sleep(nanoseconds: 1_800_000_000)
             guard !Task.isCancelled else { return }
             self?.pro.toast?.removeFromSuperview()
             self?.pro.toast = nil
         }
     }
 
-    // MARK: Barra comandi
-
-    func openCommandBar(mode: WSCommandBar.Mode = .all) {
-        if window?.isVisible != true { show() }
-        let bar = WSCommandBar(model: model, controller: self, mode: mode)
-        let host = NSHostingView(rootView: bar)
-        root?.setOverlay(host)
-        DispatchQueue.main.async { [weak self] in self?.window?.makeFirstResponder(host) }
-    }
-
     func closeOverlay() {
+        pro.commandMode = nil
+        if root?.overlay is NSHostingView<WSSwitcherView> { pro.switcher = nil }
         root?.setOverlay(nil)
         if let w = model.currentTab?.webView { window?.makeFirstResponder(w) }
     }
 
-    // MARK: Anteprima dei link
+    // MARK: Sbircia
 
-    /// I link aperti da un preferito o da una scheda salvata verso un altro sito si aprono in anteprima.
+    /// Si apre in Sbircia: Shift-clic su un link, oppure un link verso un altro sito da un preferito o da una scheda salvata.
     func shouldPeek(_ action: WKNavigationAction, in web: WKWebView) -> Bool {
         guard action.navigationType == .linkActivated, action.targetFrame?.isMainFrame == true,
-              let t = tab(for: web), let home = t.pinnedURL,
               let host = action.request.url?.host?.replacingOccurrences(of: "www.", with: "") else { return false }
+        if action.modifierFlags.contains(.shift) { return true }
+        guard UserDefaults.standard.object(forKey: "wsPeekPinned") as? Bool ?? true,
+              let t = tab(for: web), let home = t.pinnedURL else { return false }
         return host != WSTab.host(of: home) && host != t.host
     }
 
     func peek(_ url: URL) {
         let web = makeWebView(space: model.current)
         web.load(URLRequest(url: url))
-        let view = WSPeekView(web: web, open: { [weak self] in self?.peekToTab(web) }, close: { [weak self] in self?.closeOverlay() })
-        root?.setOverlay(NSHostingView(rootView: view))
+        root?.setOverlay(WSPeekHost(web: web, controller: self))
     }
 
-    private func peekToTab(_ web: WKWebView) {
+    /// Sbircia → scheda (stessa pagina, niente ricarica).
+    func peekToTab(_ web: WKWebView, split: Bool) {
         root?.setOverlay(nil)
         web.removeFromSuperview()
         let t = WSTab(url: web.url?.absoluteString ?? "", title: web.title ?? "")
         t.attach(web)
-        model.tabs[model.current].append(t)
-        model.selected[model.current] = t.id
+        let s = model.current
+        model.tabs[s].insert(t, at: 0)
+        if split, let cur = model.selected[s], cur != t.id {
+            model.split[s] = model.split[s].isEmpty ? [cur, t.id] : Array((model.split[s] + [t.id]).prefix(4))
+        }
+        model.selected[s] = t.id
         render()
     }
 
@@ -531,52 +1022,62 @@ extension WorkspacesWindowController {
     func editBoost() {
         guard let window, let t = model.currentTab, !t.host.isEmpty else { toastMessage("Apri prima un sito"); return }
         let host = t.host
-        let sheet = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 460), styleMask: [.titled], backing: .buffered, defer: false)
-        let view = WSBoostEditor(host: host, boost: pro.boosts.map[host] ?? WSBoost(css: "", on: true)) { [weak self, weak sheet] result in
+        let sheet = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 640), styleMask: [.titled], backing: .buffered, defer: false)
+        let view = WSBoostEditor(host: host, boost: pro.boosts.map[host] ?? WSBoost(),
+                                 live: { [weak self] b in self?.applyBoost(host, preview: b) }) { [weak self, weak sheet] result, zap in
             guard let self else { return }
             if let sheet { window.endSheet(sheet) }
-            guard let result else { return }
-            self.pro.boosts.set(host, result)
+            if let result { self.pro.boosts.set(host, result) }
             self.applyBoost(host)
+            if zap { self.startZap() }
         }
         sheet.contentViewController = NSHostingController(rootView: view)
         window.beginSheet(sheet)
     }
 
-    /// Aggiorna subito le pagine aperte di quel sito.
-    private func applyBoost(_ host: String) {
-        let css = pro.boosts.map[host].flatMap { $0.on ? $0.css : nil } ?? ""
-        guard let data = try? JSONSerialization.data(withJSONObject: [css]), let arr = String(data: data, encoding: .utf8) else { return }
-        let js = "(function(){var c=\(arr)[0];var s=document.getElementById('septem-ritocco');if(!c){if(s)s.remove();return}if(!s){s=document.createElement('style');s.id='septem-ritocco';(document.head||document.documentElement).appendChild(s)}s.textContent=c})();"
-        for t in model.everyTab where t.host == host { t.webView?.evaluateJavaScript(js, completionHandler: nil) }
+    /// Aggiorna subito le pagine aperte di quel sito (anche mentre muovi i cursori).
+    func applyBoost(_ host: String, preview: WSBoost? = nil) {
+        let b = preview ?? pro.boosts.map[host]
+        let css = b.flatMap { $0.on ? $0.fullCSS : nil } ?? ""
+        guard let data = try? JSONSerialization.data(withJSONObject: [host: css]), let json = String(data: data, encoding: .utf8) else { return }
+        let js = WSScripts.boostCSS(json)
+        for t in model.everyTab where t.host == host {
+            t.webView?.evaluateJavaScript(js, completionHandler: nil)
+            t.webView?.pageZoom = (b?.on ?? false) ? (b?.zoom ?? 1) : 1
+        }
     }
 
-    // MARK: Finestrina veloce
+    func startZap() {
+        guard let w = model.currentTab?.webView else { return }
+        window?.makeFirstResponder(w)
+        w.evaluateJavaScript(WSScripts.zap, completionHandler: nil)
+        toastMessage("Zap: clicca quello che vuoi far sparire · Esc per finire")
+    }
 
-    func toggleLittle() {
-        if let l = pro.little, l.window.isVisible {
-            l.window.orderOut(nil)
-            return
-        }
+    // MARK: Finestrella
+
+    func newLittle() {
         ensureLoaded()
-        let l = pro.little ?? WSLittleWindow(controller: self)
-        pro.little = l
+        let l = WSLittleWindow(controller: self)
+        pro.littles.append(l)
         l.present()
     }
 
-    /// La finestrina diventa una scheda di Workspaces.
-    func adoptLittle(_ web: WKWebView) {
+    /// La finestrella diventa una scheda di uno spazio.
+    func adoptLittle(_ web: WKWebView, space: Int?) {
         web.removeFromSuperview()
+        let s = space ?? model.current
+        if s != model.current, model.spaces.indices.contains(s) { switchSpace(to: s) }
         let t = WSTab(url: web.url?.absoluteString ?? "", title: web.title ?? "")
-        t.attach(web)
-        model.tabs[model.current].append(t)
-        model.selected[model.current] = t.id
+        if !model.spaces[s].separateData { t.attach(web) }
+        model.tabs[s].insert(t, at: 0)
+        model.selected[s] = t.id
         show()
         render()
     }
 }
 
-// MARK: - Finestrina
+// MARK: - Finestrella
 
 @MainActor
 final class WSLittleWindow: NSObject, NSWindowDelegate {
@@ -585,6 +1086,8 @@ final class WSLittleWindow: NSObject, NSWindowDelegate {
     private var web: WKWebView?
     private let bar: NSHostingView<WSLittleBar>
     private let state: WSLittleState
+    var lastUsed = Date()
+    private(set) var discarded = false
 
     init(controller: WorkspacesWindowController) {
         self.controller = controller
@@ -592,6 +1095,7 @@ final class WSLittleWindow: NSObject, NSWindowDelegate {
                          styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
                          backing: .buffered, defer: false)
         let st = WSLittleState()
+        st.spaces = controller.model.spaces.map(\.name)
         state = st
         bar = NSHostingView(rootView: WSLittleBar(state: st))
         super.init()
@@ -599,12 +1103,13 @@ final class WSLittleWindow: NSObject, NSWindowDelegate {
         window.titleVisibility = .hidden
         window.isFloatingPanel = true
         window.level = .floating
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         window.hidesOnDeactivate = false
         window.isReleasedWhenClosed = false
         window.backgroundColor = Palette.paperNS
         window.delegate = self
         state.go = { [weak self] text in self?.go(text) }
-        state.expand = { [weak self] in self?.expand() }
+        state.open = { [weak self] space in self?.expand(space) }
     }
 
     func present() {
@@ -615,11 +1120,13 @@ final class WSLittleWindow: NSObject, NSWindowDelegate {
         }
         if let screen = NSScreen.main {
             let f = screen.visibleFrame
-            window.setFrameOrigin(NSPoint(x: f.maxX - window.frame.width - 24, y: f.maxY - window.frame.height - 24))
+            let n = CGFloat(max(0, (controller?.pro.littles.count ?? 1) - 1))
+            window.setFrameOrigin(NSPoint(x: f.maxX - window.frame.width - 24 - n * 22, y: f.maxY - window.frame.height - 24 - n * 22))
         }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
         state.focus += 1
+        lastUsed = Date()
     }
 
     private func layout(_ w: WKWebView) {
@@ -639,29 +1146,39 @@ final class WSLittleWindow: NSObject, NSWindowDelegate {
         guard let u = WorkspacesWindowController.url(from: text) else { return }
         web?.load(URLRequest(url: u))
         window.makeFirstResponder(web)
+        lastUsed = Date()
     }
 
-    private func expand() {
+    private func expand(_ space: Int?) {
         guard let w = web, w.url != nil else { return }
         web = nil
         window.orderOut(nil)
-        controller?.adoptLittle(w)
+        controller?.adoptLittle(w, space: space)
+        discard()
+    }
+
+    func discard() {
+        web?.loadHTMLString("", baseURL: nil)
+        web = nil
+        window.orderOut(nil)
+        discarded = true
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        sender.orderOut(nil)
-        web?.loadHTMLString("", baseURL: nil)     // niente audio che resta acceso
-        web = nil
+        discard()
         return false
     }
+
+    func windowDidBecomeKey(_ notification: Notification) { lastUsed = Date() }
 }
 
 @MainActor
 final class WSLittleState: ObservableObject {
     @Published var text = ""
     @Published var focus = 0
+    var spaces: [String] = []
     var go: (String) -> Void = { _ in }
-    var expand: () -> Void = {}
+    var open: (Int?) -> Void = { _ in }
 }
 
 struct WSLittleBar: View {
@@ -676,11 +1193,19 @@ struct WSLittleBar: View {
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.ink.opacity(0.08)))
                 .focused(focus.projectedValue)
                 .onSubmit { state.go(state.text) }
-            Button { state.expand() } label: {
-                Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 11, weight: .semibold))
+            Menu {
+                Button("Spazio attuale  ⌘O") { state.open(nil) }
+                Divider()
+                ForEach(state.spaces.indices, id: \.self) { i in
+                    Button(state.spaces[i]) { state.open(i) }
+                }
+            } label: {
+                Text("Apri in").font(.system(size: 11, weight: .semibold))
             }
-            .buttonStyle(.plain)
-            .help("Apri in Workspaces")
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help("Sposta questa pagina in uno spazio di Workspaces")
+            Button("") { state.open(nil) }.keyboardShortcut("o", modifiers: .command).frame(width: 0).opacity(0)
         }
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -691,13 +1216,106 @@ struct WSLittleBar: View {
     }
 }
 
-// MARK: - Viste
+// MARK: - Maniglia per allargare la barra
 
-/// Un WKWebView esistente dentro SwiftUI (per l'anteprima).
-struct WSWebHost: NSViewRepresentable {
+final class WSResizeHandle: NSView {
+    private let onResize: (CGFloat) -> Void
+    private var startX: CGFloat = 0
+    private var startW: CGFloat = 0
+
+    init(onResize: @escaping (CGFloat) -> Void) {
+        self.onResize = onResize
+        super.init(frame: .zero)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .resizeLeftRight) }
+
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2 { onResize(250); return }     // doppio clic: larghezza di base
+        startX = event.locationInWindow.x
+        startW = WorkspacesWindowController.sidebarWidth
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        onResize(startW + event.locationInWindow.x - startX)
+    }
+}
+
+// MARK: - Sbircia
+
+final class WSPeekHost: NSView {
     let web: WKWebView
-    func makeNSView(context: Context) -> WKWebView { web }
-    func updateNSView(_ nsView: WKWebView, context: Context) {}
+    private weak var controller: WorkspacesWindowController?
+    private var bar: NSHostingView<WSPeekBar>?
+    private let dim = NSView()
+    private let card = NSView()
+
+    init(web: WKWebView, controller: WorkspacesWindowController) {
+        self.web = web
+        self.controller = controller
+        super.init(frame: .zero)
+        wantsLayer = true
+        dim.wantsLayer = true
+        dim.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.35).cgColor
+        addSubview(dim)
+        card.wantsLayer = true
+        card.layer?.cornerRadius = 14
+        card.layer?.masksToBounds = true
+        card.layer?.borderWidth = 1
+        card.layer?.borderColor = Palette.inkNS.withAlphaComponent(0.12).cgColor
+        card.layer?.backgroundColor = Palette.paperNS.cgColor
+        addSubview(card)
+        card.addSubview(web)
+        let b = NSHostingView(rootView: WSPeekBar(host: web.url?.host ?? "", expand: { [weak self] in self?.expand() },
+                                                  split: { [weak self] in self?.expand(split: true) },
+                                                  close: { [weak self] in self?.controller?.closeOverlay() }))
+        card.addSubview(b)
+        bar = b
+        alphaValue = 0
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.22
+            self.animator().alphaValue = 1
+        }
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    func expand(split: Bool = false) { controller?.peekToTab(web, split: split) }
+
+    override func layout() {
+        super.layout()
+        dim.frame = bounds
+        card.frame = bounds.insetBy(dx: max(60, bounds.width * 0.1), dy: max(40, bounds.height * 0.07))
+        bar?.frame = NSRect(x: 0, y: card.bounds.height - 38, width: card.bounds.width, height: 38)
+        web.frame = NSRect(x: 0, y: 0, width: card.bounds.width, height: card.bounds.height - 38)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        // clic fuori dalla card = chiudi
+        if !card.frame.contains(convert(event.locationInWindow, from: nil)) { controller?.closeOverlay() }
+    }
+}
+
+struct WSPeekBar: View {
+    let host: String
+    var expand: () -> Void
+    var split: () -> Void
+    var close: () -> Void
+    var body: some View {
+        HStack(spacing: 12) {
+            WSFavicon(host: host.replacingOccurrences(of: "www.", with: ""), size: 14)
+            Text(host).font(.system(size: 12, weight: .medium)).lineLimit(1)
+            Spacer()
+            Button { split() } label: { Image(systemName: "rectangle.split.2x1") }.buttonStyle(.plain).help("Affianca")
+            Button { expand() } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }.buttonStyle(.plain).help("Apri come scheda  ⌘O")
+            Button { close() } label: { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)) }.buttonStyle(.plain).help("Chiudi  Esc")
+        }
+        .font(.system(size: 12, weight: .semibold))
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .foregroundStyle(Palette.ink)
+        .background(Palette.paper)
+    }
 }
 
 struct WSToast: View {
@@ -709,459 +1327,22 @@ struct WSToast: View {
             .background(Capsule().fill(Palette.ink))
             .shadow(color: .black.opacity(0.3), radius: 10, y: 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .transition(.opacity)
     }
 }
 
-struct WSPeekView: View {
-    let web: WKWebView
-    var open: () -> Void
-    var close: () -> Void
-    private let shownState = State<Bool>(initialValue: false)
-    private var shown: Bool { get { shownState.wrappedValue } nonmutating set { shownState.wrappedValue = newValue } }
-
-    var body: some View {
-        ZStack {
-            Color.black.opacity(shown ? 0.35 : 0).ignoresSafeArea().onTapGesture { close() }
-            VStack(spacing: 0) {
-                HStack(spacing: 10) {
-                    WSFavicon(host: web.url?.host?.replacingOccurrences(of: "www.", with: "") ?? "", size: 14)
-                    Text(web.url?.host ?? "Anteprima").font(.system(size: 12, weight: .medium)).lineLimit(1)
-                    Spacer()
-                    Button("Apri come scheda", action: open).buttonStyle(.plain).font(.system(size: 12, weight: .semibold))
-                    Button { close() } label: { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)) }
-                        .buttonStyle(.plain).help("Chiudi (Esc)")
-                }
-                .padding(.horizontal, 14).frame(height: 38)
-                .foregroundStyle(Palette.ink)
-                .background(Palette.paper)
-                WSWebHost(web: web)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.ink.opacity(0.12)))
-            .shadow(color: .black.opacity(0.4), radius: 30, y: 10)
-            .padding(.horizontal, 90).padding(.vertical, 50)
-            .scaleEffect(shown ? 1 : 0.94)
-            .opacity(shown ? 1 : 0)
-        }
-        .onAppear { withAnimation(Theme.spring) { shown = true } }
-    }
-}
-
-/// Preferiti: icone in alto, uguali in tutti gli spazi.
-struct WSFavoritesGrid: View {
-    @ObservedObject var model: WorkspacesModel
-    var actions: WSActions
-    private let overState = State<Bool>(initialValue: false)
-    private var over: Bool { get { overState.wrappedValue } nonmutating set { overState.wrappedValue = newValue } }
-
-    var body: some View {
-        Group {
-            if model.favorites.isEmpty {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Palette.ink.opacity(over ? 0.6 : 0.12), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                    .overlay(Text("Preferiti: trascina qui").font(.system(size: 10)).foregroundStyle(Palette.ink.opacity(over ? 0.8 : 0.3)))
-                    .frame(height: 30)
-            } else {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
-                    ForEach(Array(model.favorites.enumerated()), id: \.element.id) { i, t in
-                        WSFavoriteTile(tab: t, model: model, actions: actions, index: i)
-                    }
-                }
-            }
-        }
-        .dropDestination(for: String.self) { items, _ in
-            actions.drop(items, .favorite); return true
-        } isTargeted: { over = $0 }
-    }
-}
-
-struct WSFavoriteTile: View {
-    @ObservedObject var tab: WSTab
-    @ObservedObject var model: WorkspacesModel
-    var actions: WSActions
-    let index: Int
-    private var selected: Bool { model.selected[model.current] == tab.id }
-
-    var body: some View {
-        ZStack(alignment: .bottomTrailing) {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Palette.ink.opacity(selected ? 0.2 : 0.07))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.ink.opacity(selected ? 0.35 : 0)))
-            WSFavicon(host: tab.host, size: 20)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .opacity(tab.webView == nil ? 0.6 : 1)
-            if tab.playing {
-                Image(systemName: "speaker.wave.2.fill").font(.system(size: 7)).padding(4).foregroundStyle(Palette.ink.opacity(0.7))
-            }
-        }
-        .frame(height: 40)
-        .contentShape(Rectangle())
-        .onTapGesture { actions.select(tab) }
-        .help("\(tab.displayTitle)\(index < 9 ? "  ·  ⌘\(index + 1)" : "")")
-        .draggable(tab.id.uuidString)
-        .contextMenu {
-            Button("Togli dai preferiti") { actions.command("favorite:\(tab.id.uuidString)") }
-            if let home = tab.pinnedURL { Button("Torna all'indirizzo salvato") { actions.select(tab); actions.go(home) } }
-            Button("Chiudi la pagina (resta tra i preferiti)") { actions.close(tab) }
-        }
-    }
-}
-
-/// Mini player: compare quando una scheda che non stai guardando suona.
-struct WSMiniPlayer: View {
-    @ObservedObject var model: WorkspacesModel
-    var actions: WSActions
-
-    private var tab: WSTab? {
-        guard let id = model.lastMedia, model.selected[model.current] != id,
-              let t = model.everyTab.first(where: { $0.id == id }), t.webView != nil else { return nil }
-        return t
-    }
-
-    var body: some View {
-        if let t = tab {
-            HStack(spacing: 8) {
-                WSFavicon(host: t.host, size: 16)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(t.displayTitle).font(.system(size: 11, weight: .medium)).lineLimit(1)
-                    Text(t.playing ? "In riproduzione" : "In pausa").font(.system(size: 9)).foregroundStyle(Palette.ink.opacity(0.45))
-                }
-                Spacer(minLength: 4)
-                Button { actions.command("mediaToggle:\(t.id.uuidString)") } label: {
-                    Image(systemName: t.playing ? "pause.fill" : "play.fill").font(.system(size: 11))
-                        .frame(width: 22, height: 22).contentShape(Rectangle())
-                }.buttonStyle(.plain)
-                Button { actions.command("mediaGo:\(t.id.uuidString)") } label: {
-                    Image(systemName: "arrow.up.forward").font(.system(size: 10, weight: .semibold))
-                        .frame(width: 18, height: 22).contentShape(Rectangle())
-                }.buttonStyle(.plain).help("Vai alla scheda")
-                Button { actions.command("mediaClose") } label: {
-                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Palette.ink.opacity(0.5))
-                        .frame(width: 16, height: 22).contentShape(Rectangle())
-                }.buttonStyle(.plain)
-            }
-            .padding(.horizontal, 10).frame(height: 44)
-            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Palette.ink.opacity(0.08)))
-            .transition(.move(edge: .bottom).combined(with: .opacity))
-        }
-    }
-}
-
-// MARK: - Barra comandi
-
-struct WSCommandBar: View {
-    enum Mode { case all, archive }
-
-    struct Item: Identifiable {
-        let id = UUID()
-        var host: String? = nil
-        var symbol: String = "magnifyingglass"
-        let title: String
-        var subtitle: String = ""
-        var section: String
-        let run: () -> Void
-    }
-
-    @ObservedObject var model: WorkspacesModel
+struct WSSplitControls: View {
     let controller: WorkspacesWindowController
-    let mode: Mode
-    private let queryState = State<String>(initialValue: "")
-    private var query: String { get { queryState.wrappedValue } nonmutating set { queryState.wrappedValue = newValue } }
-    private let indexState = State<Int>(initialValue: 0)
-    private var index: Int { get { indexState.wrappedValue } nonmutating set { indexState.wrappedValue = newValue } }
-    private let shownState = State<Bool>(initialValue: false)
-    private var shown: Bool { get { shownState.wrappedValue } nonmutating set { shownState.wrappedValue = newValue } }
-    private let focus = FocusState<Bool>()
-
     var body: some View {
-        let list = items
-        ZStack(alignment: .top) {
-            Color.black.opacity(shown ? 0.3 : 0).ignoresSafeArea().onTapGesture { controller.closeOverlay() }
-            VStack(spacing: 0) {
-                HStack(spacing: 10) {
-                    Image(systemName: mode == .archive ? "archivebox" : "magnifyingglass")
-                        .font(.system(size: 15, weight: .medium)).foregroundStyle(Palette.ink.opacity(0.5))
-                    TextField(mode == .archive ? "Cerca nell'archivio" : "Cerca, scrivi un indirizzo o un comando",
-                              text: Binding(get: { query }, set: { query = $0; index = 0 }))
-                        .textFieldStyle(.plain).font(.system(size: 17))
-                        .focused(focus.projectedValue)
-                        .onSubmit { run(list) }
-                        .onKeyPress(.downArrow) { index = min(index + 1, max(0, list.count - 1)); return .handled }
-                        .onKeyPress(.upArrow) { index = max(index - 1, 0); return .handled }
-                        .onKeyPress(.escape) { controller.closeOverlay(); return .handled }
-                }
-                .padding(.horizontal, 18).frame(height: 54)
-                if !list.isEmpty {
-                    Rectangle().fill(Palette.ink.opacity(0.08)).frame(height: 1)
-                    ScrollViewReader { proxy in
-                        ScrollView {
-                            VStack(alignment: .leading, spacing: 1) {
-                                ForEach(Array(list.enumerated()), id: \.element.id) { i, item in
-                                    if i == 0 || list[i - 1].section != item.section {
-                                        Text(item.section.uppercased()).font(.system(size: 9, weight: .heavy)).tracking(1)
-                                            .foregroundStyle(Palette.ink.opacity(0.35))
-                                            .padding(.horizontal, 12).padding(.top, i == 0 ? 6 : 10).padding(.bottom, 2)
-                                    }
-                                    row(item, selected: i == index)
-                                        .id(i)
-                                        .onTapGesture { index = i; run(list) }
-                                }
-                            }
-                            .padding(8)
-                        }
-                        .frame(maxHeight: 380)
-                        .onChange(of: index) { _, i in proxy.scrollTo(i) }
-                    }
-                }
-            }
-            .foregroundStyle(Palette.ink)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.paper))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.ink.opacity(0.12)))
-            .shadow(color: .black.opacity(0.45), radius: 34, y: 14)
-            .frame(width: 620)
-            .padding(.top, 110)
-            .scaleEffect(shown ? 1 : 0.96, anchor: .top)
-            .opacity(shown ? 1 : 0)
+        HStack(spacing: 14) {
+            Button { controller.performPro("splitAxis") } label: { Image(systemName: "rectangle.split.1x2") }.help("Gira")
+            Button { controller.performPro("splitAdd") } label: { Image(systemName: "plus") }.help("Aggiungi una pagina  ⌃⇧=")
+            Button { controller.performPro("unsplit") } label: { Image(systemName: "rectangle") }.help("Separa")
         }
-        .environment(\.colorScheme, Palette.scheme)
-        .onAppear {
-            withAnimation(Theme.snappy) { shown = true }
-            DispatchQueue.main.async { focus.wrappedValue = true }
-        }
-    }
-
-    private func row(_ item: Item, selected: Bool) -> some View {
-        HStack(spacing: 10) {
-            if let h = item.host {
-                WSFavicon(host: h, size: 16)
-            } else {
-                Image(systemName: item.symbol).font(.system(size: 12, weight: .medium)).frame(width: 16)
-            }
-            Text(item.title).font(.system(size: 13)).lineLimit(1)
-            if !item.subtitle.isEmpty {
-                Text(item.subtitle).font(.system(size: 11)).foregroundStyle(Palette.ink.opacity(0.4)).lineLimit(1)
-            }
-            Spacer(minLength: 0)
-            if selected { Image(systemName: "return").font(.system(size: 10, weight: .bold)).foregroundStyle(Palette.ink.opacity(0.4)) }
-        }
-        .padding(.horizontal, 12).frame(height: 34)
-        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Palette.ink.opacity(selected ? 0.12 : 0)))
-        .contentShape(Rectangle())
-    }
-
-    private func run(_ list: [Item]) {
-        guard list.indices.contains(index) else { return }
-        let item = list[index]
-        controller.closeOverlay()
-        item.run()
-    }
-
-    // MARK: Risultati
-
-    private var items: [Item] {
-        let q = query.trimmingCharacters(in: .whitespaces)
-        let lq = q.lowercased()
-        let c = controller
-        var out: [Item] = []
-
-        if mode == .archive {
-            let arch = c.pro.archive.items.filter { lq.isEmpty || $0.title.lowercased().contains(lq) || $0.url.lowercased().contains(lq) }
-            let f = DateFormatter(); f.locale = Theme.it; f.dateFormat = "d MMM HH:mm"
-            for a in arch.prefix(60) {
-                out.append(Item(host: WSTab.host(of: a.url), title: a.title, subtitle: f.string(from: a.date), section: "Archivio") { c.restore(a) })
-            }
-            return out
-        }
-
-        if !q.isEmpty {
-            let looksURL = !q.contains(" ") && q.contains(".")
-            out.append(Item(symbol: looksURL ? "globe" : "magnifyingglass",
-                            title: looksURL ? "Apri \(q)" : "Cerca «\(q)»", subtitle: "nuova scheda", section: "Vai") {
-                c.newTab(url: WorkspacesWindowController.url(from: q)?.absoluteString ?? "")
-            })
-        }
-
-        // schede aperte, in tutti gli spazi (passa a quella invece di aprirne un doppione)
-        var seen = Set<String>()
-        for t in model.everyTab where !t.url.isEmpty {
-            guard lq.isEmpty ? (model.space(of: t) == model.current || model.isFavorite(t)) :
-                    (t.displayTitle.lowercased().contains(lq) || t.url.lowercased().contains(lq)) else { continue }
-            seen.insert(t.url)
-            let where_ = model.isFavorite(t) ? "preferito" : (model.space(of: t).map { model.spaces[$0].name } ?? "")
-            out.append(Item(host: t.host, title: t.displayTitle, subtitle: where_, section: "Schede") { c.reveal(t.id) })
-            if out.count > 10 { break }
-        }
-
-        // comandi
-        for (title, symbol, cmd) in commands where lq.isEmpty ? cmd.hasPrefix("!") : title.lowercased().contains(lq) {
-            let real = cmd.hasPrefix("!") ? String(cmd.dropFirst()) : cmd
-            out.append(Item(symbol: symbol, title: title, section: "Comandi") { c.perform(real) })
-        }
-        if !lq.isEmpty {
-            for (i, sp) in model.spaces.enumerated() where sp.name.lowercased().contains(lq) && i != model.current {
-                out.append(Item(symbol: sp.symbol, title: "Vai allo spazio \(sp.name)", subtitle: "Ctrl+\(i + 1)", section: "Comandi") { c.switchSpace(to: i) })
-            }
-            for v in c.pro.history.search(lq, limit: 6) where !seen.contains(v.url) {
-                out.append(Item(host: WSTab.host(of: v.url), title: v.title.isEmpty ? v.url : v.title,
-                                subtitle: WSTab.host(of: v.url), section: "Cronologia") { c.newTab(url: v.url) })
-            }
-            for a in c.pro.archive.items where a.title.lowercased().contains(lq) || a.url.lowercased().contains(lq) {
-                out.append(Item(host: WSTab.host(of: a.url), title: a.title, subtitle: "archiviata", section: "Archivio") { c.restore(a) })
-                if out.count > 40 { break }
-            }
-        }
-        return out
-    }
-
-    /// Titolo, simbolo, comando ("!" = mostrato anche senza scrivere niente).
-    private var commands: [(String, String, String)] {
-        var l: [(String, String, String)] = [
-            ("Nuova scheda", "plus", "!newTab"),
-            ("Nuovo spazio", "square.stack.3d.up", "!newSpace"),
-            ("Archivio", "archivebox", "!archive"),
-            ("Riapri scheda chiusa  ⇧⌘T", "arrow.uturn.backward", "reopen"),
-            ("Copia indirizzo  ⇧⌘C", "link", "copyURL"),
-            ("Nuova cartella", "folder.badge.plus", "newFolder"),
-            ("Mostra o nascondi la barra  ⌘S", "sidebar.left", "toggleSidebar"),
-            ("Ritocca questo sito", "paintbrush", "boost"),
-            ("Finestrina veloce  ⌥⌘N", "macwindow", "little"),
-        ]
-        if let t = model.currentTab {
-            l.insert((model.isFavorite(t) ? "Togli dai preferiti" : "Aggiungi ai preferiti", "star", "favorite:\(t.id.uuidString)"), at: 3)
-        }
-        if !model.split[model.current].isEmpty { l.insert(("Chiudi lo schermo diviso", "rectangle", "!unsplit"), at: 0) }
-        return l
-    }
-}
-
-// MARK: - Editor di uno spazio
-
-struct WSSpaceEditor: View {
-    let isNew: Bool
-    var done: (WSSpace?) -> Void
-    private let spaceState: State<WSSpace>
-    private var space: WSSpace { get { spaceState.wrappedValue } nonmutating set { spaceState.wrappedValue = newValue } }
-
-    init(space: WSSpace, isNew: Bool, done: @escaping (WSSpace?) -> Void) {
-        self.isNew = isNew
-        self.done = done
-        spaceState = State(initialValue: space)
-    }
-
-    private let symbols = ["star.fill", "briefcase.fill", "graduationcap.fill", "book.fill", "gamecontroller.fill", "music.note",
-                           "paintbrush.fill", "chevron.left.forwardslash.chevron.right", "heart.fill", "bolt.fill", "leaf.fill",
-                           "camera.fill", "cart.fill", "globe", "moon.fill", "eye.slash.fill"]
-    private let colors: [String?] = [nil, "#FF6B6B", "#FFA94D", "#FFD43B", "#69DB7C", "#38D9A9", "#4DABF7", "#748FFC", "#B197FC", "#F783AC"]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text(isNew ? "Nuovo spazio" : "Modifica spazio").font(.system(size: 17, weight: .semibold))
-            TextField("Nome (es. Scuola, Lavoro, Progetti)", text: Binding(get: { space.name }, set: { space.name = $0 }))
-                .textFieldStyle(.roundedBorder)
-            Text("Icona").font(.caption).foregroundStyle(.secondary)
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(30), spacing: 8), count: 8), spacing: 8) {
-                ForEach(symbols, id: \.self) { s in
-                    Button { space.symbol = s } label: {
-                        Image(systemName: s).font(.system(size: 13))
-                            .frame(width: 30, height: 30)
-                            .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(space.symbol == s ? 0.18 : 0.05)))
-                    }.buttonStyle(.plain)
-                }
-            }
-            Text("Colore").font(.caption).foregroundStyle(.secondary)
-            HStack(spacing: 8) {
-                ForEach(colors.indices, id: \.self) { i in
-                    let c = colors[i]
-                    Button { space.colorHex = c } label: {
-                        ZStack {
-                            Circle().fill(c.map { Color(hex: $0) } ?? Palette.ink)
-                            if c == nil { Text("S").font(.system(size: 10, weight: .bold)).foregroundStyle(Palette.paper) }
-                            if space.colorHex == c { Circle().strokeBorder(Color.primary, lineWidth: 2).padding(-3) }
-                        }
-                        .frame(width: 22, height: 22)
-                    }.buttonStyle(.plain).help(c == nil ? "I colori di Septem" : c ?? "")
-                }
-            }
-            Toggle("Accessi separati (cookie e login solo di questo spazio)", isOn: Binding(get: { space.separateData }, set: { space.separateData = $0 }))
-                .disabled(!isNew)
-            if !isNew {
-                Text("Gli accessi separati si scelgono quando crei lo spazio.").font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
-            HStack {
-                Spacer()
-                Button("Annulla") { done(nil) }.keyboardShortcut(.cancelAction)
-                Button(isNew ? "Crea" : "Salva") {
-                    var s = space
-                    if s.name.trimmingCharacters(in: .whitespaces).isEmpty { s.name = "Spazio" }
-                    done(s)
-                }
-                .keyboardShortcut(.defaultAction)
-            }
-        }
-        .padding(22)
-        .frame(width: 420, height: 380)
-        .tint(Palette.control)
-    }
-}
-
-// MARK: - Editor dei ritocchi
-
-struct WSBoostEditor: View {
-    let host: String
-    var done: (WSBoost?) -> Void
-    private let boostState: State<WSBoost>
-    private var boost: WSBoost { get { boostState.wrappedValue } nonmutating set { boostState.wrappedValue = newValue } }
-
-    init(host: String, boost: WSBoost, done: @escaping (WSBoost?) -> Void) {
-        self.host = host
-        self.done = done
-        boostState = State(initialValue: boost)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                WSFavicon(host: host, size: 18)
-                Text("Ritocca \(host)").font(.system(size: 17, weight: .semibold))
-                Spacer()
-                Toggle("Attivo", isOn: Binding(get: { boost.on }, set: { boost.on = $0 })).toggleStyle(.switch)
-            }
-            Text("Scegli un ritocco pronto o scrivi il tuo CSS: vale solo per questo sito, solo in Workspaces.")
-                .font(.caption).foregroundStyle(.secondary)
-            FlowButtons(items: WSBoosts.presets.map { $0.0 }) { name in
-                if let css = WSBoosts.presets.first(where: { $0.0 == name })?.1, !boost.css.contains(css) {
-                    boost.css = boost.css.isEmpty ? css : boost.css + "\n" + css
-                }
-            }
-            TextEditor(text: Binding(get: { boost.css }, set: { boost.css = $0 }))
-                .font(.system(size: 12, design: .monospaced))
-                .scrollContentBackground(.hidden)
-                .padding(6)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.05)))
-            HStack {
-                Button("Togli il ritocco", role: .destructive) { done(WSBoost(css: "", on: false)) }
-                Spacer()
-                Button("Annulla") { done(nil) }.keyboardShortcut(.cancelAction)
-                Button("Applica") { done(boost) }.keyboardShortcut(.defaultAction)
-            }
-        }
-        .padding(22)
-        .frame(width: 520, height: 460)
-        .tint(Palette.control)
-    }
-}
-
-/// Una fila di pulsanti che va a capo.
-struct FlowButtons: View {
-    let items: [String]
-    var tap: (String) -> Void
-    var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 6)], alignment: .leading, spacing: 6) {
-            ForEach(items, id: \.self) { i in
-                Button(i) { tap(i) }.buttonStyle(.bordered).controlSize(.small)
-            }
-        }
+        .buttonStyle(.plain)
+        .font(.system(size: 11, weight: .semibold))
+        .foregroundStyle(Palette.ink.opacity(0.8))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Capsule().fill(Palette.paper.opacity(0.92)))
+        .overlay(Capsule().strokeBorder(Palette.ink.opacity(0.12)))
     }
 }

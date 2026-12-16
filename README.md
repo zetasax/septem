@@ -96,18 +96,19 @@ Il browser di Septem: **due pagine nella stessa finestra**. Da una parte la scuo
 - Nella pagina Privata il titolo della finestra non rivela niente
 - Le schede che non usi da un po' si addormentano: la batteria ringrazia
 
-**Workspaces Pro** *(Developer)* lo trasforma in un browser completo:
+**Workspaces Pro** *(Developer)* lo trasforma in un browser completo, con la barra laterale al posto delle schede:
 
-- **Spazi illimitati** con nome, icona e colore, ognuno con accessi separati se vuoi (Ctrl+1…9)
-- **Preferiti** in alto, uguali in tutti gli spazi (⌘1…9)
-- **Barra comandi** (⌘T o ⌘K): schede aperte, cronologia, archivio, comandi e ricerca nello stesso campo
-- **Schermo diviso** fino a 4 schede: ⌥clic su una scheda
-- **Anteprima**: i link aperti dai preferiti e dai siti salvati si aprono sopra, senza perdere il posto
-- **Archivio automatico** delle schede che non guardi da 12 ore (le ritrovi nella barra comandi)
-- **Ritocchi**: il tuo CSS per ogni sito (testo più grande, larghezza da lettura, colori invertiti…)
-- **Mini player** nella barra quando una scheda nascosta sta suonando
-- **Finestrina veloce** da qualsiasi app con ⌥⌘N · ⇧⌘C copia indirizzo · ⇧⌘T riapre l'ultima scheda chiusa
-- Con la barra nascosta (⌘S), porta il mouse sul bordo sinistro e ricompare
+- **Spazi illimitati**, ognuno con icona, **tema a gradiente** (fino a 3 colori, intensità, grana, chiaro/scuro) e accessi separati se vuoi · Ctrl+1…9, ⌘⌥←/→ o due dita sulla barra
+- **Preferiti** in alto (fino a 12, con i badge dei non letti), **salvate** con cartelle e "/" per tornare all'indirizzo salvato, **Oggi** con le più recenti in alto
+- **Archivio automatico** di Oggi dopo 12 ore, 24 ore, 7 o 30 giorni (le schede che suonano restano) · ⇧⌘K pulisce, ⇧⌘T riapre
+- **Barra comandi**: ⌘T nuova scheda, ⌘L cambia indirizzo (Invio = ricarica), passa alle schede già aperte, cronologia, archivio, oltre 40 comandi, "/ " solo comandi, `yt` `gh` `w`… + Tab per cercare in un sito
+- **Selettore ⌃Tab** con le anteprime delle 5 schede recenti
+- **Schermo diviso** fino a 4 pagine (⌥clic, ⌃⇧=), affiancate o una sopra l'altra, una riga sola nella barra
+- **Sbircia**: Shift-clic su un link (o i link dei preferiti verso altri siti) apre una pagina sopra; ⌘O la trasforma in scheda
+- **Finestrella** da qualsiasi app con ⌥⌘N, "Apri in" per spostarla in uno spazio
+- **Ritocchi** per sito: tinta, saturazione, contrasto, inverti, carattere, dimensione, **Zap** per far sparire elementi, CSS e JS tuoi
+- **Controlli del sito**, **trova nella pagina** (⌘F), **cattura** (⇧⌘2), **Raccolta** (archivio, download, catture, ritocchi, spazi · ⇧⌘L)
+- **Mini player** con Picture in Picture, **modalità sviluppo** automatica su localhost (Inspector da Safari › Sviluppo), barra larga a piacere
 
 <p align="center"><img src="docs/workspaces.png" alt="Workspaces" width="900"></p>
 
