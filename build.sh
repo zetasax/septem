@@ -112,5 +112,6 @@ if ! defaults read com.apple.dock persistent-apps 2>/dev/null | grep -q "Septem.
 fi
 
 echo "🚀 Avvio Septem"
-open "${DEST}/${APP}.app"
+# Septem non deve ereditare le scelte del Terminale (SEPTEM_PACKS…): valgono solo per questa installazione.
+env -u SEPTEM_PACKS -u SEPTEM_SETUP -u SEPTEM_REF -u SEPTEM_CHECK open "${DEST}/${APP}.app"
 echo "✅ Fatto. Septem è in ${DEST}/${APP}.app"

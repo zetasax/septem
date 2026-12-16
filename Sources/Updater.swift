@@ -88,6 +88,10 @@ final class Updater {
         }
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/bash")
+        // Le scelte fatte una volta dal Terminale (SEPTEM_PACKS="tutto"…) non devono vincere su quelle di Personalizza.
+        var env = ProcessInfo.processInfo.environment
+        for k in ["SEPTEM_PACKS", "SEPTEM_SETUP", "SEPTEM_REF", "SEPTEM_CHECK"] { env[k] = nil }
+        p.environment = env
         // Se Septem arriva da un ramo di prova, aggiungere/togliere moduli resta su quel ramo.
         let ref = (try? String(contentsOf: Storage.url("ref"), encoding: .utf8))?
             .trimmingCharacters(in: .whitespacesAndNewlines).filter { $0.isLetter || $0.isNumber || "-_./".contains($0) } ?? ""
