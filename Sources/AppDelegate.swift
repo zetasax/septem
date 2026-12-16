@@ -1,0 +1,312 @@
+import AppKit
+import SwiftUI
+import Combine
+import ServiceManagement
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let schedule = ScheduleModel()
+    let spotify = SpotifyManager()
+    let stats = StatsStore()
+    let homework = HomeworkStore()
+    let battery = BatteryMonitor()
+
+    private var notch: NotchController!
+    private var widget: DesktopWidgetController!
+    private var lockScreen: LockScreenController!
+    private let archive = ArchiveWindowController()
+    private let workspaces = WorkspacesWindowController()
+    private var deadlinesWidget: DeadlinesWidgetController!
+    private var statusItem: NSStatusItem!
+    private var windows: [String: NSWindow] = [:]
+    private var observers: [NSObjectProtocol] = []
+    private var warnedLessonId: String?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        Prefs.register()
+
+        stats.contextProvider = { [weak self] date in self?.schedule.context(at: date) ?? "fuori scuola" }
+
+        notch = NotchController(schedule: schedule, spotify: spotify, battery: battery, homework: homework, stats: stats)
+        notch.openStats = { [weak self] in self?.openStats() }
+        notch.openSettings = { [weak self] in self?.openSettings() }
+        notch.openArchive = { [weak self] in self?.openArchive() }
+        notch.openWorkspaces = { [weak self] in self?.openWorkspaces() }
+        setupMainMenu()
+
+        ClaudeMonitor.shared.onAlert = { [weak self] title, subtitle, symbol in
+            self?.notch.showPeek(.claude(title, subtitle, symbol), duration: 4)
+        }
+        ClaudeMonitor.shared.start()
+
+        widget = DesktopWidgetController(schedule: schedule, spotify: spotify, homework: homework)
+        widget.setVisible(Prefs.bool(Prefs.desktopWidget))
+        deadlinesWidget = DeadlinesWidgetController(schedule: schedule)
+        deadlinesWidget.setVisible(UserDefaults.standard.bool(forKey: DeadlinesWidgetController.key))
+        ManageBacStore.shared.start()
+
+        spotify.onStateChange = { [weak self] track, playing in
+            self?.stats.handle(track: track, playing: playing)
+        }
+        spotify.onNewTrack = { [weak self] _ in
+            guard Prefs.bool(Prefs.peekTrack) else { return }
+            self?.notch.showPeek(.track, duration: 2.8)
+        }
+        schedule.onTick = { [weak self] old, new in self?.handleTick(old: old, new: new) }
+        battery.onPlugChange = { [weak self] plugged in
+            guard let self, Prefs.bool(Prefs.chargingPeek) else { return }
+            self.notch.showPeek(.battery(self.battery.level, plugged), duration: 2.6)
+        }
+
+        lockScreen = LockScreenController(spotify: spotify, schedule: schedule)
+        lockScreen.start()
+
+        // Start at login via Apple's official Login Items API (once). If the school's
+        // policy doesn't allow it, we simply respect that.
+        if !Prefs.bool(Prefs.loginSetupDone) {
+            try? SMAppService.mainApp.register()
+            UserDefaults.standard.set(true, forKey: Prefs.loginSetupDone)
+        }
+
+        setupStatusItem()
+
+        let ws = NSWorkspace.shared.notificationCenter
+        observers.append(ws.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.stats.suspend() }
+        })
+        observers.append(ws.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.stats.handle(track: self.spotify.track, playing: self.spotify.isPlaying)
+            }
+        })
+        observers.append(NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.prefsChanged() }
+        })
+
+        spotify.start()
+        battery.start()
+        schedule.start()
+        updateStatusTitle()
+
+        Updater.shared.onAvailable = { [weak self] v in
+            self?.notch.showPeek(.message("È uscito Septem \(v) ✨", "🎓 › Aggiorna Septem: i tuoi dati restano"), duration: 5)
+        }
+        Updater.shared.start()
+
+        // Primo avvio di chi scarica Septem: orario vuoto → lo accompagno nelle impostazioni.
+        if schedule.timetable.entries.isEmpty && !UserDefaults.standard.bool(forKey: "welcomeShown") {
+            UserDefaults.standard.set(true, forKey: "welcomeShown")
+            notch.showPeek(.message("Benvenuto in Septem 👋", "Inserisci le tue materie e le tue lezioni"), duration: 4)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.openSettings() }
+        } else if let cur = schedule.status.current {
+            notch.showPeek(cur.kind == .breakTime ? .breakTime(cur) : .lesson(cur))
+        } else {
+            notch.showPeek(.message("Septem è attivo ✨", "Passa il mouse sul notch"), duration: 2.4)
+        }
+    }
+
+    /// Clicking the Dock icon while Septem is already running.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if workspaces.isOpen { workspaces.show(); return false }
+        notch.showPeek(.message("Septem è già attivo ✨", "Passa il mouse sul notch · 🎓 nella barra dei menu"), duration: 3)
+        return false
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        stats.flush()
+    }
+
+    // MARK: School events
+
+    private func handleTick(old: ScheduleStatus, new: ScheduleStatus) {
+        notch.refreshActivity()
+        updateStatusTitle()
+        guard Prefs.bool(Prefs.lessonPeeks) else { return }
+        let now = Date()
+
+        if let cur = new.current, cur.id != old.current?.id {
+            if cur.kind == .breakTime {
+                notch.showPeek(.breakTime(cur))
+            } else {
+                notch.showPeek(.lesson(cur))
+                if Prefs.bool(Prefs.autoPause) { spotify.pause() }
+            }
+            return
+        }
+        if old.phase != .afterSchool && new.phase == .afterSchool && old.phase != .noSchool {
+            notch.showPeek(.message("Scuola finita! 🎉", "Goditi il resto della giornata"), duration: 4)
+            return
+        }
+        if let next = new.nextLesson, next.id != warnedLessonId {
+            let until = next.start.timeIntervalSince(now)
+            if until > 0 && until <= 5 * 60 + 5 && new.current?.kind != .lesson && new.current?.kind != .support {
+                warnedLessonId = next.id
+                notch.showPeek(.upcoming(next), duration: 4)
+            }
+        }
+    }
+
+    // MARK: Menu bar
+
+    private func setupStatusItem() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        if let b = statusItem.button {
+            b.image = SeptemLogo.menuBar
+            b.imagePosition = .imageLeading
+        }
+        let menu = NSMenu()
+        menu.addItem(item("Apri il notch", #selector(openNotch), ""))
+        menu.addItem(item("Statistiche musica…", #selector(openStatsAction), "s"))
+        menu.addItem(item("Archivio della scuola…", #selector(openArchiveAction), "a"))
+        menu.addItem(item("Workspaces…", #selector(openWorkspacesAction), "w"))
+        menu.addItem(item("Impostazioni e orario…", #selector(openSettingsAction), ","))
+        menu.addItem(.separator())
+        menu.addItem(item("Mostra/nascondi widget scrivania", #selector(toggleWidget), ""))
+        menu.addItem(item("Sposta widget…", #selector(moveWidget), ""))
+        menu.addItem(item("Sposta widget scadenze…", #selector(moveDeadlines), ""))
+        menu.addItem(item("Aggiorna ManageBac", #selector(refreshManageBac), "r"))
+        menu.addItem(.separator())
+        let up = item("Aggiorna Septem…", #selector(updateAction), "")
+        menu.addItem(up)
+        menu.addItem(item("Esci da Septem", #selector(quit), "q"))
+        statusItem.menu = menu
+    }
+
+    private func item(_ title: String, _ action: Selector, _ key: String) -> NSMenuItem {
+        let i = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        i.target = self
+        return i
+    }
+
+    private func updateStatusTitle() {
+        guard let b = statusItem?.button else { return }
+        guard Prefs.bool(Prefs.menuBarCountdown) else {
+            if !b.title.isEmpty { b.title = "" }
+            return
+        }
+        let st = schedule.status
+        let now = Date()
+        var text = ""
+        if let cur = st.current {
+            text = "\(cur.kind == .breakTime ? "Pausa" : cur.title) · \(Fmt.compact(cur.end.timeIntervalSince(now)))"
+        } else if let n = st.nextLesson, Calendar.current.isDate(n.start, inSameDayAs: now) {
+            text = "\(n.title) tra \(Fmt.compact(n.start.timeIntervalSince(now)))"
+        }
+        let t = text.isEmpty ? "" : " " + text
+        if b.title != t { b.title = t }
+    }
+
+    private func prefsChanged() {
+        widget.setVisible(Prefs.bool(Prefs.desktopWidget))
+        deadlinesWidget.setVisible(UserDefaults.standard.bool(forKey: DeadlinesWidgetController.key))
+        ManageBacStore.shared.settingsChanged()
+        ClaudeMonitor.shared.settingsChanged()
+        lockScreen.refresh()
+        notch.refreshActivity()
+        updateStatusTitle()
+    }
+
+    @objc private func openNotch() { notch.expand() }
+    @objc private func openStatsAction() { openStats() }
+    @objc private func openSettingsAction() { openSettings() }
+    @objc private func openArchiveAction() { openArchive() }
+    @objc private func openWorkspacesAction() { openWorkspaces() }
+    @objc private func toggleWidget() {
+        UserDefaults.standard.set(!Prefs.bool(Prefs.desktopWidget), forKey: Prefs.desktopWidget)
+    }
+    @objc private func moveWidget() {
+        if !Prefs.bool(Prefs.desktopWidget) { UserDefaults.standard.set(true, forKey: Prefs.desktopWidget) }
+        widget.setVisible(true)
+        widget.toggleEditing()
+    }
+    @objc private func moveDeadlines() {
+        if !UserDefaults.standard.bool(forKey: DeadlinesWidgetController.key) {
+            UserDefaults.standard.set(true, forKey: DeadlinesWidgetController.key)
+        }
+        deadlinesWidget.setVisible(true)
+        deadlinesWidget.toggleEditing()
+    }
+    @objc private func refreshManageBac() { ManageBacStore.shared.refresh() }
+    @objc private func quit() { NSApp.terminate(nil) }
+    @objc private func updateAction() { Updater.shared.askAndUpdate() }
+
+    // MARK: Windows
+
+    func openStats() {
+        notch.collapse()
+        show(id: "stats", title: "Statistiche", size: CGSize(width: 900, height: 760)) {
+            StatsWindowView(stats: self.stats)
+        }
+    }
+
+    func openArchive() {
+        notch.collapse()
+        archive.show()
+    }
+
+    func openWorkspaces() {
+        notch.collapse()
+        workspaces.show()
+    }
+
+    /// Septem non ha una barra dei menu sua, ma senza il menu "Modifica" ⌘C / ⌘V / ⌘Z
+    /// non funzionerebbero nei campi di testo e nelle pagine web.
+    private func setupMainMenu() {
+        let main = NSMenu()
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "Nascondi Septem", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appItem.submenu = appMenu
+        main.addItem(appItem)
+        let editItem = NSMenuItem()
+        let edit = NSMenu(title: "Modifica")
+        edit.addItem(withTitle: "Annulla", action: Selector(("undo:")), keyEquivalent: "z")
+        let redo = edit.addItem(withTitle: "Ripeti", action: Selector(("redo:")), keyEquivalent: "z")
+        redo.keyEquivalentModifierMask = [.command, .shift]
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Taglia", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copia", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Incolla", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Seleziona tutto", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = edit
+        main.addItem(editItem)
+        let winItem = NSMenuItem()
+        let win = NSMenu(title: "Finestra")
+        win.addItem(withTitle: "Riduci a icona", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        win.addItem(withTitle: "Schermo intero", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
+            .keyEquivalentModifierMask = [.command, .control]
+        winItem.submenu = win
+        main.addItem(winItem)
+        NSApp.mainMenu = main
+    }
+
+    func openSettings() {
+        notch.collapse()
+        show(id: "settings", title: "Septem", size: CGSize(width: 900, height: 660)) {
+            SettingsView(schedule: self.schedule, stats: self.stats)
+        }
+    }
+
+    private func show<V: View>(id: String, title: String, size: CGSize, content: () -> V) {
+        if let w = windows[id] {
+            w.makeKeyAndOrderFront(nil)
+            NSApp.activate()
+            return
+        }
+        let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
+                         styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                         backing: .buffered, defer: false)
+        w.title = title
+        w.titlebarAppearsTransparent = true
+        w.isReleasedWhenClosed = false
+        let host = NSHostingController(rootView: content())
+        host.sizingOptions = []
+        w.contentViewController = host
+        w.setContentSize(size)
+        w.center()
+        windows[id] = w
+        w.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+    }
+}

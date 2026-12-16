@@ -1,0 +1,10 @@
+build/
+build.log
+debug.log
+.DS_Store
+# Orario personale: resta solo sul tuo Mac
+timetable.json
+# Server dell'archivio e segreti: mai su GitHub
+archivio-server/
+ADMIN-TOKEN.txt
+*.secret
