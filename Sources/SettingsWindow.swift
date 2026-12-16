@@ -81,7 +81,16 @@ struct GeneralSettings: View {
                 Toggle("Scheda Claude nel notch (compare solo se Claude è sul Mac)", isOn: $claudeTab)
                 Toggle("Avvisami nel notch quando Claude finisce o ha bisogno di me", isOn: $claudePeeks)
                     .disabled(!claudeTab)
-                Text("Septem legge solo i file che l'app Claude salva già sul Mac (sessioni Code e Cowork locali). Le task che girano nel cloud non compaiono.")
+                HStack {
+                    Text(ClaudeConnector.isConnected ? "Septem MCP collegato a Claude" : "Septem MCP non collegato")
+                    Spacer()
+                    if ClaudeConnector.isConnected {
+                        Button("Scollega") { try? ClaudeConnector.disconnect(); UserDefaults.standard.set("local", forKey: "claudeMode") }
+                    } else {
+                        Button("Collega e riavvia Claude") { ClaudeConnector.connectAndRestart { _ in } }
+                    }
+                }
+                Text("Senza MCP Septem legge solo i file che Claude salva sul Mac (task Code e Cowork locali). Con l'MCP Claude aggiorna il notch anche quando lavora nel cloud, e può leggere orario e scadenze o aggiungerti un compito.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Sistema") {

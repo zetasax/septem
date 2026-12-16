@@ -74,6 +74,9 @@ final class ClaudeMonitor: ObservableObject {
     var onChange: (() -> Void)?
 
     private let reader = ClaudeLogReader()
+    private var local: ClaudeSession?            // dai file sul Mac (Code/Cowork locali)
+    private var live: ClaudeLive?                // da Claude tramite l'MCP di Septem (anche nel cloud)
+    var isLive: Bool { session?.path == "mcp" }
     private var observers: [NSObjectProtocol] = []
     private var ticker: Timer?
     private var started = false
@@ -130,8 +133,38 @@ final class ClaudeMonitor: ObservableObject {
     }
 
     private func apply(_ s: ClaudeSession?, _ t: ClaudeToday) {
-        if s != session { session = s }
+        local = s
         if t != today { today = t }
+        choose()
+    }
+
+    /// Stato mandato da Claude con lo strumento septem_progress.
+    func applyLive(_ l: ClaudeLive) {
+        live = l
+        choose()
+    }
+
+    /// Mostra la sessione più recente tra quella locale e quella arrivata via MCP.
+    private func choose() {
+        var pick = local
+        if let l = live, l.updated > (local?.lastEvent ?? .distantPast) {
+            var s = ClaudeSession()
+            s.path = "mcp"
+            s.source = "Cloud"
+            s.project = l.task
+            s.title = l.task
+            s.step = l.step
+            s.stepDetail = l.detail ?? ""
+            s.stepSymbol = l.state == "done" ? "checkmark.circle.fill" : l.state == "waiting" ? "hand.raised.fill" : "sparkles"
+            s.todos = (l.steps ?? []).enumerated().map { ClaudeTodo(id: "\($0.offset)", text: $0.element.text, active: $0.element.text, status: $0.element.status) }
+            s.turnStart = l.started
+            s.lastEvent = l.updated
+            s.ended = l.state == "done"
+            s.files = Set(l.files ?? [])
+            s.tools = l.updates
+            pick = s
+        }
+        if pick != session { session = pick }
         evaluate()
     }
 
@@ -159,6 +192,14 @@ final class ClaudeMonitor: ObservableObject {
         guard let s = session else { return .off }
         let age = now.timeIntervalSince(s.lastEvent)
         if age > 6 * 3600 { return .off }
+        if isLive, let l = live {
+            switch l.state {
+            case "done": return age < 20 * 60 ? .done : .idle
+            case "waiting": return age < 2 * 3600 ? .waiting(l.detail?.isEmpty == false ? l.detail! : "Ti sta aspettando") : .idle
+            case "idle": return .idle
+            default: return age < 15 * 60 ? .working : .idle   // se Claude non aggiorna più, non resta "al lavoro" per sempre
+            }
+        }
         if s.ended { return age < 20 * 60 ? .done : .idle }
         if let tool = s.pendingTool, let since = s.pendingSince {
             let wait = now.timeIntervalSince(since)

@@ -70,7 +70,10 @@ Il browser di Septem, pensato per chi studia: **due mondi nella stessa finestra*
 <p align="center"><img src="docs/workspaces.png" alt="Workspaces" width="900"></p>
 
 ### Claude nel notch *(opzionale)*
-Se usi l'app **Claude** per programmare, il notch ti mostra a che passaggio è la task, la lista dei passaggi, i token usati, i file toccati e un grafico dell'attività. Quando ha finito o ti aspetta, te lo dice. La scheda compare solo se Claude è sul Mac.
+Se usi l'app **Claude**, il notch ti mostra a che passaggio è la task, la lista dei passaggi, i file toccati e un grafico dell'attività. Quando ha finito o ti aspetta, te lo dice. La scheda compare solo se Claude è sul Mac, e la prima volta scegli tu:
+
+- **Solo questo Mac**: le task Code e Cowork che girano sul computer, con i token usati. Niente da installare.
+- **Collega MCP**: Septem si aggiunge a Claude con un clic (niente password) e Claude aggiorna il notch **anche quando lavora nel cloud**. In più Claude può leggere il tuo orario e le scadenze di ManageBac, aggiungerti un compito o lasciarti un promemoria nel notch: chiedigli *"cosa ho domani?"*.
 
 <p align="center"><img src="docs/claude.png" alt="Claude nel notch" width="900"></p>
 

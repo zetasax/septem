@@ -38,6 +38,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.notch.showPeek(.claude(title, subtitle, symbol), duration: 4)
         }
         ClaudeMonitor.shared.start()
+        MCPBridge.shared.start(homework: homework) { [weak self] title, subtitle in
+            self?.notch.showPeek(.message(title, subtitle), duration: 4)
+        }
 
         widget = DesktopWidgetController(schedule: schedule, spotify: spotify, homework: homework)
         widget.setVisible(Prefs.bool(Prefs.desktopWidget))
