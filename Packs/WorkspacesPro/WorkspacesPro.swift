@@ -319,7 +319,12 @@ final class WSHotKey {
 
     init?(keyCode: UInt32, modifiers: UInt32) {
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        let status = InstallEventHandler(GetApplicationEventTarget(), { _, _, _ -> OSStatus in
+        let status = InstallEventHandler(GetApplicationEventTarget(), { _, event, _ -> OSStatus in
+            // Solo la nostra scorciatoia: le altre (per esempio quella di Focus) passano oltre.
+            var hk = EventHotKeyID()
+            let st = GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                                       nil, MemoryLayout<EventHotKeyID>.size, nil, &hk)
+            guard st == noErr, hk.signature == OSType(0x5345_5054) else { return OSStatus(eventNotHandledErr) }
             DispatchQueue.main.async { WSHotKey.action?() }
             return noErr
         }, 1, &spec, nil, &handler)

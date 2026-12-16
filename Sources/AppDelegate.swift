@@ -54,6 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         FocusTimer.shared.onFocusStart = { [weak self] in
             if self?.spotify.isPlaying == true { self?.spotify.pause() }
         }
+        FocusTimer.shared.setHotKey(UserDefaults.standard.object(forKey: FocusPrefs.hotKey) as? Bool ?? true)
         #endif
         #if GITHUB
         GitHubMonitor.shared.onRunFinished = { [weak self] title, subtitle, ok in
@@ -230,7 +231,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(item("Sposta widget scadenze…", #selector(moveDeadlines), ""))
         menu.addItem(item("Aggiorna ManageBac", #selector(refreshManageBac), "r"))
         #endif
-        if Feature.orario.installed || Feature.managebac.installed { menu.addItem(.separator()) }
+        #if FOCUS
+        menu.addItem(item("Focus: inizia o metti in pausa (⌃⌥F)", #selector(toggleFocus), ""))
+        menu.addItem(item("Focus: ferma", #selector(stopFocus), ""))
+        #endif
+        if Feature.orario.installed || Feature.managebac.installed || Feature.focus.installed { menu.addItem(.separator()) }
         let up = item("Aggiorna Septem…", #selector(updateAction), "")
         menu.addItem(up)
         menu.addItem(item("Esci da Septem", #selector(quit), "q"))
@@ -276,6 +281,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openNotch() { notch.expand() }
+    #if FOCUS
+    @objc private func toggleFocus() { FocusTimer.shared.toggle() }
+    @objc private func stopFocus() { FocusTimer.shared.stop() }
+    #endif
     @objc private func openStatsAction() { openStats() }
     @objc private func openSettingsAction() { openSettings() }
     @objc private func openArchiveAction() { openArchive() }

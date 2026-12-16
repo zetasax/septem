@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Carbon
 
 // MARK: - Focus: il timer di studio nel notch (modulo del preset Studente)
 //
@@ -17,6 +18,36 @@ enum FocusPrefs {
     static let autoNext = "focusAutoNext"  // parte da solo il giro dopo
     static let pauseMusic = "focusPauseMusic"
     static let today = "focusToday"        // "yyyy-MM-dd|minuti"
+    static let days = "focusDays"          // [yyyy-MM-dd: minuti], ultimi 14 giorni
+    static let hotKey = "focusHotKey"      // ⌃⌥F
+}
+
+/// ⌃⌥F avvia o mette in pausa Focus da qualsiasi app (Carbon: nessun permesso da chiedere).
+final class FocusHotKey {
+    private var ref: EventHotKeyRef?
+    private var handler: EventHandlerRef?
+    static var action: (() -> Void)?
+    private static let signature = OSType(0x5346_4353)   // "SFCS"
+
+    init?() {
+        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        let status = InstallEventHandler(GetApplicationEventTarget(), { _, event, _ -> OSStatus in
+            var hk = EventHotKeyID()
+            let st = GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                                       nil, MemoryLayout<EventHotKeyID>.size, nil, &hk)
+            guard st == noErr, hk.signature == OSType(0x5346_4353) else { return OSStatus(eventNotHandledErr) }
+            DispatchQueue.main.async { FocusHotKey.action?() }
+            return noErr
+        }, 1, &spec, nil, &handler)
+        guard status == noErr else { return nil }
+        let id = EventHotKeyID(signature: Self.signature, id: 1)
+        guard RegisterEventHotKey(3, UInt32(controlKey | optionKey), id, GetApplicationEventTarget(), 0, &ref) == noErr else { return nil }   // F
+    }
+
+    deinit {
+        if let ref { UnregisterEventHotKey(ref) }
+        if let handler { RemoveEventHandler(handler) }
+    }
 }
 
 @MainActor
@@ -40,11 +71,35 @@ final class FocusTimer: ObservableObject {
     private var endTimer: Timer?
     private var minuteTimer: Timer?
     private var startedAt: Date?
+    private var hotKey: FocusHotKey?
+
+    /// La scorciatoia ⌃⌥F (si può spegnere nelle impostazioni).
+    func setHotKey(_ on: Bool) {
+        if on {
+            guard hotKey == nil else { return }
+            FocusHotKey.action = { MainActor.assumeIsolated { FocusTimer.shared.toggle() } }
+            hotKey = FocusHotKey()
+        } else {
+            hotKey = nil
+        }
+    }
+
+    /// Minuti di concentrazione degli ultimi 7 giorni (dal più vecchio a oggi).
+    var week: [(label: String, minutes: Int)] {
+        let days = UserDefaults.standard.dictionary(forKey: FocusPrefs.days) as? [String: Int] ?? [:]
+        let cal = Calendar.current
+        let key = DateFormatter(); key.dateFormat = "yyyy-MM-dd"; key.locale = Locale(identifier: "en_US_POSIX")
+        let name = DateFormatter(); name.dateFormat = "EEEEE"; name.locale = Locale(identifier: "it_IT")
+        return (0..<7).reversed().map { back in
+            let d = cal.date(byAdding: .day, value: -back, to: Date()) ?? Date()
+            return (name.string(from: d).uppercased(), days[key.string(from: d)] ?? 0)
+        }
+    }
 
     init() {
         UserDefaults.standard.register(defaults: [FocusPrefs.work: 25, FocusPrefs.short: 5, FocusPrefs.long: 15,
                                                   FocusPrefs.every: 4, FocusPrefs.autoNext: false,
-                                                  FocusPrefs.pauseMusic: false])
+                                                  FocusPrefs.pauseMusic: false, FocusPrefs.hotKey: true])
         todayMinutes = Self.loadToday()
     }
 
@@ -182,6 +237,10 @@ final class FocusTimer: ObservableObject {
         guard mins > 0 else { return }
         todayMinutes = Self.loadToday() + mins
         UserDefaults.standard.set("\(Self.dayKey())|\(todayMinutes)", forKey: FocusPrefs.today)
+        var days = UserDefaults.standard.dictionary(forKey: FocusPrefs.days) as? [String: Int] ?? [:]
+        days[Self.dayKey()] = todayMinutes
+        if days.count > 14 { for k in days.keys.sorted().prefix(days.count - 14) { days[k] = nil } }
+        UserDefaults.standard.set(days, forKey: FocusPrefs.days)
     }
 
     private func notify() {
@@ -222,7 +281,10 @@ struct FocusTab: View {
                     Text("FOCUS").font(.system(size: 9, weight: .heavy)).tracking(0.8)
                     Text(focus.title).font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.5))
                 }
-                rounds
+                HStack(spacing: 14) {
+                    rounds
+                    weekBars
+                }
                 HStack(spacing: 8) {
                     pill(focus.phase == .idle ? "Inizia" : (focus.paused ? "Riprendi" : "Pausa"),
                          symbol: focus.running ? "pause.fill" : "play.fill", primary: true) { focus.toggle() }
@@ -272,6 +334,24 @@ struct FocusTab: View {
         }
     }
 
+    /// La settimana: una barretta per giorno, oggi più chiara.
+    private var weekBars: some View {
+        let w = focus.week
+        let top = max(25, w.map { $0.minutes }.max() ?? 25)
+        return HStack(alignment: .bottom, spacing: 3) {
+            ForEach(Array(w.enumerated()), id: \.offset) { i, d in
+                VStack(spacing: 2) {
+                    Capsule()
+                        .fill(Color.white.opacity(i == w.count - 1 ? 0.95 : 0.4))
+                        .frame(width: 6, height: max(2, 22 * CGFloat(d.minutes) / CGFloat(top)))
+                    Text(d.label).font(.system(size: 7, weight: .semibold)).foregroundStyle(.white.opacity(0.4))
+                }
+            }
+        }
+        .frame(height: 34, alignment: .bottom)
+        .help("Minuti di concentrazione negli ultimi 7 giorni")
+    }
+
     private func pill(_ title: String, symbol: String, primary: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 5) {
@@ -295,6 +375,7 @@ struct FocusSettingsSection: View {
     @AppStorage(FocusPrefs.every) var every = 4
     @AppStorage(FocusPrefs.autoNext) var autoNext = false
     @AppStorage(FocusPrefs.pauseMusic) var pauseMusic = false
+    @AppStorage(FocusPrefs.hotKey) var hotKey = true
 
     var body: some View {
         Section("Focus") {
@@ -304,6 +385,8 @@ struct FocusSettingsSection: View {
             Stepper("Pausa lunga ogni \(every) giri", value: $every, in: 2...8)
             Toggle("Dopo la pausa riparti da solo", isOn: $autoNext)
             Toggle("Metti in pausa la musica quando inizi a concentrarti", isOn: $pauseMusic)
+            Toggle("Scorciatoia ⌃⌥F per avviare o mettere in pausa Focus", isOn: $hotKey)
+                .onChange(of: hotKey) { FocusTimer.shared.setHotKey(hotKey) }
             Text("Mentre il timer gira vedi quanto manca ai lati del notch. Septem si sveglia solo una volta al minuto: non consuma batteria.")
                 .font(.caption).foregroundStyle(.secondary)
         }
