@@ -61,14 +61,17 @@ final class Updater: ObservableObject {
         let since = Date().timeIntervalSince1970 - last
         let wait = first ? max(30, 6 * 3600 - since) : 6 * 3600
         checkTimer = Timer.scheduledTimer(withTimeInterval: wait, repeats: false) { _ in
-            MainActor.assumeIsolated {
-                Task { @MainActor in
-                    await Updater.shared.check(notify: true)
-                    Updater.shared.scheduleCheck()
-                }
-            }
+            MainActor.assumeIsolated { Updater.shared.checkAndReschedule() }
         }
         checkTimer?.tolerance = 600
+    }
+
+    private func checkAndReschedule() {
+        let task: Task<Void, Never> = Task { @MainActor [weak self] in
+            _ = await self?.check(notify: true)
+            self?.scheduleCheck()
+        }
+        _ = task
     }
 
     // MARK: Aggiorna ora / più tardi
@@ -142,11 +145,16 @@ final class Updater: ObservableObject {
 
     /// Le voci "- …" delle note di rilascio, senza il grassetto del Markdown.
     static func notes(from body: String) -> [String] {
-        body.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { $0.hasPrefix("- ") || $0.hasPrefix("* ") }
-            .map { String($0.dropFirst(2)).replacingOccurrences(of: "**", with: "") }
-            .map { $0.count > 110 ? String($0.prefix(108)) + "…" : $0 }
-            .prefix(4).map { $0 }
+        var out: [String] = []
+        for raw in body.components(separatedBy: "\n") {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            guard line.hasPrefix("- ") || line.hasPrefix("* ") else { continue }
+            var text = String(line.dropFirst(2)).replacingOccurrences(of: "**", with: "")
+            if text.count > 110 { text = String(text.prefix(108)) + "…" }
+            out.append(text)
+            if out.count == 4 { break }
+        }
+        return out
     }
 
     static func newer(_ a: String, than b: String) -> Bool {
