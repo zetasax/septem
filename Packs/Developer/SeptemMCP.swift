@@ -199,6 +199,9 @@ enum SeptemMCP {
     // MARK: Scadenze
 
     private static func deadlines(days: Int) -> String {
+        #if !STUDENTE
+        return "Septem è installato senza il pacchetto Studente: niente scadenze ManageBac."
+        #else
         guard let d = try? Data(contentsOf: Storage.url("managebac.json")),
               let items = try? JSONDecoder().decode([Deadline].self, from: d) else {
             return "ManageBac non è collegato a Septem (in Impostazioni › ManageBac)."
@@ -213,6 +216,7 @@ enum SeptemMCP {
             let kind = x.kind == .summative ? "summative" : x.kind == .formative ? "formative" : "evento"
             return "\(important.contains(x.id) ? "★ " : "• ")\(f.string(from: x.due)) — \(x.title) (\(x.subject.isEmpty ? "materia ?" : x.subject), \(kind))"
         }.joined(separator: "\n")
+        #endif
     }
 
     // MARK: Compiti

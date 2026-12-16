@@ -14,9 +14,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var notch: NotchController!
     private var widget: DesktopWidgetController!
     private var lockScreen: LockScreenController!
+    #if STUDENTE
     private let archive = ArchiveWindowController()
-    private let workspaces = WorkspacesWindowController()
     private var deadlinesWidget: DeadlinesWidgetController!
+    #endif
+    #if DEVELOPER
+    private let workspaces = WorkspacesWindowController()
+    #endif
     private var statusItem: NSStatusItem!
     private var windows: [String: NSWindow] = [:]
     private var observers: [NSObjectProtocol] = []
@@ -34,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notch.openWorkspaces = { [weak self] in self?.openWorkspaces() }
         setupMainMenu()
 
+        #if DEVELOPER
         ClaudeMonitor.shared.onAlert = { [weak self] title, subtitle, symbol in
             self?.notch.showPeek(.claude(title, subtitle, symbol), duration: 4)
         }
@@ -41,12 +46,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MCPBridge.shared.start(homework: homework) { [weak self] title, subtitle in
             self?.notch.showPeek(.message(title, subtitle), duration: 4)
         }
+        #endif
 
         widget = DesktopWidgetController(schedule: schedule, spotify: spotify, homework: homework)
-        widget.setVisible(Prefs.bool(Prefs.desktopWidget))
+        widget.setVisible(Pack.studente.installed && Prefs.bool(Prefs.desktopWidget))
+        #if STUDENTE
         deadlinesWidget = DeadlinesWidgetController(schedule: schedule)
         deadlinesWidget.setVisible(UserDefaults.standard.bool(forKey: DeadlinesWidgetController.key))
         ManageBacStore.shared.start()
+        #endif
 
         spotify.onStateChange = { [weak self] track, playing in
             self?.stats.handle(track: track, playing: playing)
@@ -98,7 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Updater.shared.start()
 
         // Primo avvio di chi scarica Septem: orario vuoto → lo accompagno nelle impostazioni.
-        if schedule.timetable.entries.isEmpty && !UserDefaults.standard.bool(forKey: "welcomeShown") {
+        if Pack.studente.installed && schedule.timetable.entries.isEmpty && !UserDefaults.standard.bool(forKey: "welcomeShown") {
             UserDefaults.standard.set(true, forKey: "welcomeShown")
             notch.showPeek(.message("Benvenuto in Septem 👋", "Inserisci le tue materie e le tue lezioni"), duration: 4)
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.openSettings() }
@@ -111,7 +119,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Clicking the Dock icon while Septem is already running.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        #if DEVELOPER
         if workspaces.isOpen { workspaces.show(); return false }
+        #endif
         notch.showPeek(.message("Septem è già attivo ✨", "Passa il mouse sul notch · 🎓 nella barra dei menu"), duration: 3)
         return false
     }
@@ -125,7 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func handleTick(old: ScheduleStatus, new: ScheduleStatus) {
         notch.refreshActivity()
         updateStatusTitle()
-        guard Prefs.bool(Prefs.lessonPeeks) else { return }
+        guard Pack.studente.installed, Prefs.bool(Prefs.lessonPeeks) else { return }
         let now = Date()
 
         if let cur = new.current, cur.id != old.current?.id {
@@ -161,15 +171,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         menu.addItem(item("Apri il notch", #selector(openNotch), ""))
         menu.addItem(item("Statistiche musica…", #selector(openStatsAction), "s"))
+        #if STUDENTE
         menu.addItem(item("Archivio della scuola…", #selector(openArchiveAction), "a"))
+        #endif
+        #if DEVELOPER
         menu.addItem(item("Workspaces…", #selector(openWorkspacesAction), "w"))
-        menu.addItem(item("Impostazioni e orario…", #selector(openSettingsAction), ","))
+        #endif
+        menu.addItem(item(Pack.studente.installed ? "Impostazioni e orario…" : "Impostazioni…", #selector(openSettingsAction), ","))
         menu.addItem(.separator())
+        #if STUDENTE
         menu.addItem(item("Mostra/nascondi widget scrivania", #selector(toggleWidget), ""))
         menu.addItem(item("Sposta widget…", #selector(moveWidget), ""))
         menu.addItem(item("Sposta widget scadenze…", #selector(moveDeadlines), ""))
         menu.addItem(item("Aggiorna ManageBac", #selector(refreshManageBac), "r"))
         menu.addItem(.separator())
+        #endif
         let up = item("Aggiorna Septem…", #selector(updateAction), "")
         menu.addItem(up)
         menu.addItem(item("Esci da Septem", #selector(quit), "q"))
@@ -184,7 +200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func updateStatusTitle() {
         guard let b = statusItem?.button else { return }
-        guard Prefs.bool(Prefs.menuBarCountdown) else {
+        guard Pack.studente.installed, Prefs.bool(Prefs.menuBarCountdown) else {
             if !b.title.isEmpty { b.title = "" }
             return
         }
@@ -201,10 +217,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func prefsChanged() {
-        widget.setVisible(Prefs.bool(Prefs.desktopWidget))
+        widget.setVisible(Pack.studente.installed && Prefs.bool(Prefs.desktopWidget))
+        #if STUDENTE
         deadlinesWidget.setVisible(UserDefaults.standard.bool(forKey: DeadlinesWidgetController.key))
         ManageBacStore.shared.settingsChanged()
+        #endif
+        #if DEVELOPER
         ClaudeMonitor.shared.settingsChanged()
+        #endif
         lockScreen.refresh()
         notch.refreshActivity()
         updateStatusTitle()
@@ -215,6 +235,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func openSettingsAction() { openSettings() }
     @objc private func openArchiveAction() { openArchive() }
     @objc private func openWorkspacesAction() { openWorkspaces() }
+    #if STUDENTE
     @objc private func toggleWidget() {
         UserDefaults.standard.set(!Prefs.bool(Prefs.desktopWidget), forKey: Prefs.desktopWidget)
     }
@@ -231,6 +252,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         deadlinesWidget.toggleEditing()
     }
     @objc private func refreshManageBac() { ManageBacStore.shared.refresh() }
+    #endif
     @objc private func quit() { NSApp.terminate(nil) }
     @objc private func updateAction() { Updater.shared.askAndUpdate() }
 
@@ -244,13 +266,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func openArchive() {
+        #if STUDENTE
         notch.collapse()
         archive.show()
+        #endif
     }
 
     func openWorkspaces() {
+        #if DEVELOPER
         notch.collapse()
         workspaces.show()
+        #endif
     }
 
     /// Septem non ha una barra dei menu sua, ma senza il menu "Modifica" ⌘C / ⌘V / ⌘Z

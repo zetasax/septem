@@ -9,12 +9,16 @@ struct SettingsView: View {
         TabView {
             GeneralSettings(stats: stats)
                 .tabItem { Label("Generale", systemImage: "gearshape") }
-            TimetableEditor(schedule: schedule)
-                .tabItem { Label("Orario", systemImage: "calendar") }
-            SlotsEditor(schedule: schedule)
-                .tabItem { Label("Ore", systemImage: "clock") }
-            SubjectsEditor(schedule: schedule)
-                .tabItem { Label("Materie", systemImage: "paintpalette") }
+            if Pack.studente.installed {
+                TimetableEditor(schedule: schedule)
+                    .tabItem { Label("Orario", systemImage: "calendar") }
+                SlotsEditor(schedule: schedule)
+                    .tabItem { Label("Ore", systemImage: "clock") }
+                SubjectsEditor(schedule: schedule)
+                    .tabItem { Label("Materie", systemImage: "paintpalette") }
+            }
+            PacksSettings()
+                .tabItem { Label("Pacchetti", systemImage: "shippingbox") }
         }
         .padding(16)
         .frame(minWidth: 860, minHeight: 640)
@@ -35,10 +39,12 @@ struct GeneralSettings: View {
     @AppStorage(Prefs.haptics) private var haptics = true
     @AppStorage(Prefs.desktopWidget) private var desktopWidget = true
     @AppStorage(Prefs.menuBarCountdown) private var menuBarCountdown = false
+    #if STUDENTE
     @AppStorage(ManageBacStore.urlKey) private var managebacURL = ""
     @AppStorage(ManageBacStore.statusKey) private var managebacStatus = ""
     @AppStorage(DeadlinesWidgetController.key) private var deadlinesWidget = false
     @AppStorage(ManageBacStore.lockKey) private var lockTasks = true
+    #endif
     @AppStorage(Prefs.claudeTab) private var claudeTab = true
     @AppStorage(Prefs.claudePeeks) private var claudePeeks = true
     @AppStorage("mcpFullTools") private var mcpFull = false
@@ -53,14 +59,17 @@ struct GeneralSettings: View {
     var body: some View {
         Form {
             Section("Notch") {
-                Toggle("Mostra la lezione in corso e il countdown nel notch", isOn: $showLesson)
-                Toggle("Avvisi a inizio lezione, pause e 5 minuti prima", isOn: $lessonPeeks)
+                if Pack.studente.installed {
+                    Toggle("Mostra la lezione in corso e il countdown nel notch", isOn: $showLesson)
+                    Toggle("Avvisi a inizio lezione, pause e 5 minuti prima", isOn: $lessonPeeks)
+                }
                 Toggle("Mostra il brano quando cambia canzone", isOn: $peekTrack)
                 Toggle("Avviso quando colleghi il caricatore", isOn: $chargingPeek)
                 Toggle("Equalizzatore animato", isOn: $visualizer)
                 Toggle("Spotify sulla schermata di blocco", isOn: $lockScreenNP)
                 Toggle("Feedback aptico sul trackpad", isOn: $haptics)
             }
+            #if STUDENTE
             Section("Scuola") {
                 Toggle("Metti in pausa Spotify quando inizia una lezione", isOn: $autoPause)
                 Toggle("Widget orario sulla scrivania", isOn: $desktopWidget)
@@ -79,6 +88,8 @@ struct GeneralSettings: View {
                     Button("Aggiorna ora") { ManageBacStore.shared.refresh() }.disabled(managebacURL.isEmpty)
                 }
             }
+            #endif
+            #if DEVELOPER
             Section("Claude") {
                 Toggle("Scheda Claude nel notch (compare solo se Claude è sul Mac)", isOn: $claudeTab)
                 Toggle("Avvisami nel notch quando Claude finisce o ha bisogno di me", isOn: $claudePeeks)
@@ -101,6 +112,7 @@ struct GeneralSettings: View {
                 Text("Senza MCP Septem legge solo i file che Claude salva sul Mac (task Code e Cowork locali): zero token. Con l'MCP Claude aggiorna il notch anche nel cloud: circa 200 token a conversazione più poche decine a ogni aggiornamento (solo a inizio task, quando ti aspetta e alla fine). Con orario, scadenze e compiti attivi sono circa 200 token in più.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            #endif
             Section("Sistema") {
                 Toggle("Apri Septem al login (sempre attivo)", isOn: Binding(
                     get: { loginEnabled },
@@ -369,6 +381,7 @@ struct SubjectsEditor: View {
                 }
             }
             HStack(spacing: 12) {
+                #if STUDENTE
                 Menu("Aggiungi materia IB") {
                     ForEach(IBCatalog.groups) { group in
                         Menu(group.title) {
@@ -389,6 +402,7 @@ struct SubjectsEditor: View {
                     }
                 }
                 .fixedSize()
+                #endif
                 Button("Materia personalizzata") { schedule.addSubject() }
                 Spacer()
                 Text("Poi assegnala alle ore in «Orario». Simbolo = nome SF Symbols (es. atom, flask.fill).")
@@ -409,5 +423,64 @@ struct SubjectsEditor: View {
                     schedule.timetable.subjects[i] = v
                 }
             })
+    }
+}
+
+// MARK: - Pacchetti
+
+/// Scegli cosa c'è in Septem. Cambiare pacchetti = Septem si riscarica da GitHub e si ricompila
+/// solo con quelli scelti (circa un minuto). Orario, compiti, statistiche e impostazioni restano.
+struct PacksSettings: View {
+    private let choiceState = State<Set<Pack>>(initialValue: Set(Pack.installedPacks))
+    private var choice: Set<Pack> { get { choiceState.wrappedValue } nonmutating set { choiceState.wrappedValue = newValue } }
+
+    private var changed: Bool { choice != Set(Pack.installedPacks) }
+
+    var body: some View {
+        Form {
+            Section {
+                HStack(spacing: 12) {
+                    Image(systemName: "square.stack.3d.up.fill").font(.system(size: 18)).frame(width: 28)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Septem Core").font(.headline)
+                        Text("Notch, musica da qualsiasi app, statistiche, schermata di blocco, aggiornamenti").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Text("sempre incluso").font(.caption).foregroundStyle(.secondary)
+                }
+                ForEach(Pack.allCases) { pack in
+                    Toggle(isOn: Binding(
+                        get: { choice.contains(pack) },
+                        set: { on in if on { choice.insert(pack) } else { choice.remove(pack) } })) {
+                        HStack(spacing: 12) {
+                            Image(systemName: pack.symbol).font(.system(size: 18)).frame(width: 28)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(pack.title).font(.headline)
+                                Text(pack.detail).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .toggleStyle(.switch)
+                }
+            } header: {
+                Text("Pacchetti installati")
+            } footer: {
+                Text("Septem contiene solo il codice dei pacchetti che scegli: quello che non usi non c'è proprio. Se cambi idea, Septem si riscarica da GitHub con i pacchetti scelti e si riapre da solo (circa un minuto). I tuoi dati restano anche se togli un pacchetto: rimettendolo ritrovi tutto.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if changed {
+                HStack {
+                    Spacer()
+                    Button("Annulla") { choice = Set(Pack.installedPacks) }
+                    Button("Applica e reinstalla Septem") {
+                        let list = Pack.allCases.filter { choice.contains($0) }
+                        Pack.saveChoice(list)
+                        Updater.shared.reinstall()
+                    }
+                    .keyboardShortcut(.defaultAction)
+                }
+            }
+        }
+        .formStyle(.grouped)
     }
 }

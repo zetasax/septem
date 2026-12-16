@@ -70,6 +70,9 @@ final class Updater {
         }
     }
 
+    /// Riscarica la versione attuale con i pacchetti scelti (Impostazioni › Pacchetti).
+    func reinstall() { run() }
+
     /// Lancia l'installazione staccata da Septem: build.sh chiude e riapre l'app alla fine.
     private func run() {
         let log = Storage.url("update.log").path

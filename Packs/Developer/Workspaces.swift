@@ -1282,10 +1282,15 @@ struct WSStartPage: View {
             ("Archivio", "septemib.it", "books.vertical.fill"),
             ("Google", "google.com", "magnifyingglass"),
         ]
+        #if STUDENTE
         // ManageBac della tua scuola (dal link del calendario, se l'hai collegato)
         let feed = UserDefaults.standard.string(forKey: ManageBacStore.urlKey) ?? ""
         let host = URL(string: feed.replacingOccurrences(of: "webcal://", with: "https://"))?.host
         l.insert(("ManageBac", host ?? "managebac.com", "checklist"), at: 1)
+        #else
+        l.removeAll { $0.0 == "Archivio" }
+        l.insert(("GitHub", "github.com", "chevron.left.forwardslash.chevron.right"), at: 1)
+        #endif
         return l
     }
 

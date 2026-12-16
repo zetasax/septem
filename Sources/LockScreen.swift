@@ -75,7 +75,9 @@ final class LockScreenController: NSObject, ObservableObject {
     private let schedule: ScheduleModel
     private var panel: LockScreenPanel?
     private var taskPanel: LockScreenPanel?
+    #if STUDENTE
     private let taskModel = LockTaskModel()
+    #endif
     private var observers: [NSObjectProtocol] = []
     private var cancellables = Set<AnyCancellable>()
 
@@ -103,13 +105,17 @@ final class LockScreenController: NSObject, ObservableObject {
         // Track appears/disappears while locked.
         spotify.$track.map { $0 == nil }.removeDuplicates().receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.refresh() }.store(in: &cancellables)
+        #if STUDENTE
         ManageBacStore.shared.$items.map(\.isEmpty).removeDuplicates().receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.refresh() }.store(in: &cancellables)
+        #endif
     }
 
     @objc private func didLock() {
         locked = true
+        #if STUDENTE
         taskModel.reset(now: Date())
+        #endif
         refresh()
     }
 
@@ -126,9 +132,11 @@ final class LockScreenController: NSObject, ObservableObject {
     func refresh() {
         guard SkyLight.shared.available, locked, displayAwake else { hide(); hideTasks(); return }
         if Prefs.bool(Prefs.lockScreen) && spotify.track != nil { show() } else { hide() }
+        #if STUDENTE
         let wantTasks = UserDefaults.standard.bool(forKey: ManageBacStore.lockKey)
             && !ManageBacStore.shared.upcoming(from: Date()).isEmpty
         if wantTasks { showTasks() } else { hideTasks() }
+        #endif
     }
 
     private var lockScreen: NSScreen {
@@ -142,6 +150,7 @@ final class LockScreenController: NSObject, ObservableObject {
                       width: Self.size.width, height: Self.size.height)
     }
 
+    #if STUDENTE
     private var taskFrame: NSRect {
         let m = musicFrame
         let s = LockTaskCard.size
@@ -167,6 +176,8 @@ final class LockScreenController: NSObject, ObservableObject {
             p.animator().alphaValue = 1
         }
     }
+
+    #endif
 
     private func hideTasks() {
         guard let p = taskPanel, p.isVisible else { return }

@@ -345,7 +345,12 @@ struct ExpandedView: View {
                 case .school: SchoolTab(schedule: schedule, homework: homework).transition(tabTransition)
                 case .homework: HomeworkTab(schedule: schedule, homework: homework).transition(tabTransition)
                 case .stats: StatsTab(c: c, stats: stats, spotify: spotify).transition(tabTransition)
-                case .claude: ClaudeTab(claude: c.claude).transition(tabTransition)
+                case .claude:
+                    #if DEVELOPER
+                    ClaudeTab(claude: c.claude).transition(tabTransition)
+                    #else
+                    EmptyView()
+                    #endif
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -395,18 +400,22 @@ struct ExpandedView: View {
                         BatteryGlyph(level: battery.level, charging: battery.pluggedIn).scaleEffect(0.85)
                     }
                 }
-                Button { c.openWorkspaces() } label: {
-                    Image(systemName: "rectangle.split.2x1.fill").font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.55))
+                if Pack.developer.installed {
+                    Button { c.openWorkspaces() } label: {
+                        Image(systemName: "rectangle.split.2x1.fill").font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.55))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Workspaces")
                 }
-                .buttonStyle(.plain)
-                .help("Workspaces")
-                Button { c.openArchive() } label: {
-                    Image(systemName: "books.vertical.fill").font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.55))
+                if Pack.studente.installed {
+                    Button { c.openArchive() } label: {
+                        Image(systemName: "books.vertical.fill").font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.55))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Archivio della scuola")
                 }
-                .buttonStyle(.plain)
-                .help("Archivio della scuola")
                 Button { c.openSettings() } label: {
                     Image(systemName: "gearshape.fill").font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.55))

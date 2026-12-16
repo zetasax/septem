@@ -1,32 +1,5 @@
 import SwiftUI
 
-/// Colore di Claude, usato con parsimonia (stile Septem: bianco e nero).
-let claudeCoral = Color(hex: "#D97757")
-
-/// L'icona dell'app Claude installata sul Mac (la stessa del Dock), letta una volta sola.
-let claudeAppIcon: NSImage? = {
-    guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: ClaudeMonitor.bundleID) else { return nil }
-    return NSWorkspace.shared.icon(forFile: url.path)
-}()
-
-/// Il logo di Claude nel notch: l'icona dell'app, oppure ✦ se l'app non c'è.
-struct ClaudeGlyph: View {
-    var size: CGFloat
-    var dim = false
-    var body: some View {
-        if let icon = claudeAppIcon {
-            Image(nsImage: icon).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
-                .frame(width: size, height: size)
-                .saturation(dim ? 0 : 1)
-                .opacity(dim ? 0.55 : 1)
-        } else {
-            Image(systemName: "sparkles").font(.system(size: size * 0.8, weight: .semibold))
-                .foregroundStyle(dim ? Color.white.opacity(0.45) : claudeCoral)
-                .frame(width: size, height: size)
-        }
-    }
-}
-
 struct ClaudeTab: View {
     @ObservedObject var claude: ClaudeMonitor
     private let connectedState = State<Bool>(initialValue: ClaudeConnector.isConnected)

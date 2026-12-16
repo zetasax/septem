@@ -299,20 +299,30 @@ struct HomeworkTab: View {
 
     private var subjects: [Subject] { schedule.timetable.subjects }
 
+    private var hasDeadlines: Bool {
+        #if STUDENTE
+        return !ManageBacStore.shared.upcoming(from: schedule.now).isEmpty
+        #else
+        return false
+        #endif
+    }
+
     var body: some View {
         VStack(spacing: 8) {
             // Tutto in un'unica lista che scorre: il notch non cresce mai oltre la sua altezza.
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
+                    #if STUDENTE
                     ManageBacSection(schedule: schedule)
+                    #endif
                     if homework.items.isEmpty {
-                        if ManageBacStore.shared.upcoming(from: schedule.now).isEmpty {
+                        if !hasDeadlines {
                             Text("Nessun compito. Aggiungine uno qui sotto ✍️")
                                 .font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
                                 .frame(maxWidth: .infinity).padding(.top, 20)
                         }
                     } else {
-                        if !ManageBacStore.shared.upcoming(from: schedule.now).isEmpty {
+                        if hasDeadlines {
                             Text("I MIEI COMPITI").font(.system(size: 9, weight: .heavy)).foregroundStyle(.white.opacity(0.45))
                         }
                         LazyVStack(spacing: 4) {

@@ -7,6 +7,7 @@
 
 <p align="center">
   <a href="#installazione">Installa</a> ·
+  <a href="#pacchetti">Pacchetti</a> ·
   <a href="#cosa-fa">Cosa fa</a> ·
   <a href="#aggiornare">Aggiorna</a> ·
   <a href="https://septemib.it">Archivio online</a>
@@ -22,11 +23,11 @@ Apri **Terminale** (⌘ Spazio → scrivi "Terminale"), incolla questa riga e pr
 curl -fsSL https://raw.githubusercontent.com/zetasax/septem/main/install.sh | bash
 ```
 
-In circa un minuto Septem si compila, si installa nella **tua** cartella Applicazioni (`~/Applications`) e si apre da solo. Niente password, niente impostazioni di sistema toccate.
+Si apre una finestrella: scegli i **pacchetti** che vuoi (sotto spiega cosa fanno). In circa un minuto Septem si compila, si installa nella **tua** cartella Applicazioni (`~/Applications`) e si apre da solo. Niente password, niente impostazioni di sistema toccate.
 
 > La prima volta macOS potrebbe chiederti di installare gli *strumenti di sviluppo* (servono per compilare): accetta e rilancia la riga. Se la tua scuola li blocca, chiedi all'IT.
 
-**Al primo avvio** l'orario è vuoto e si aprono le Impostazioni:
+**Al primo avvio**, se hai scelto *Studente IB*, l'orario è vuoto e si aprono le Impostazioni:
 
 1. **Materie** → *Aggiungi materia IB* e scegli le tue (colori e icone sono già pronti).
 2. **Ore** → controlla gli orari delle ore della tua scuola.
@@ -35,14 +36,34 @@ In circa un minuto Septem si compila, si installa nella **tua** cartella Applica
 
 ---
 
+## Pacchetti
+
+Septem non è un'app gigante con tutto dentro. C'è un **Core** sempre incluso e poi aggiungi solo i pacchetti che ti servono: il codice degli altri non finisce neanche sul tuo Mac, quindi l'app resta piccola e leggera.
+
+| | Cosa c'è dentro |
+|---|---|
+| **Core** *(sempre)* | Notch con musica da qualsiasi app (Spotify, Apple Music, YouTube…), statistiche d'ascolto, musica sulla schermata di blocco, batteria, aggiornamenti |
+| 🎓 **Studente IB** | Orario e lezioni nel notch, avvisi di inizio lezione, compiti, scadenze di ManageBac, widget sulla scrivania, archivio degli appunti della scuola |
+| 💻 **Developer** | Claude nel notch (timer, passaggi, avvisi, zero token), Workspaces, Septem MCP |
+
+Li cambi quando vuoi da **Impostazioni › Pacchetti**: Septem si riscarica con quelli scelti e si riapre da solo. I tuoi dati restano anche se togli un pacchetto: se lo rimetti ritrovi tutto. Agli aggiornamenti la scelta resta com'è.
+
+Vuoi sceglierli dal Terminale senza finestrella? Scrivili prima di `bash`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/zetasax/septem/main/install.sh | SEPTEM_PACKS="studente developer" bash
+```
+
+---
+
 ## Cosa fa
 
-### Il notch, vivo
+### Il notch, vivo · *Core*
 Chiuso, mostra il countdown della lezione ai lati della fotocamera. Quando cambia ora ti avvisa da solo. Passaci sopra con il mouse e si apre: lezione in corso, prossime ore, compiti, musica, statistiche.
 
 <p align="center"><img src="docs/notch.png" alt="Il notch chiuso, l'avviso e il notch aperto" width="900"></p>
 
-### ManageBac senza fatica
+### ManageBac senza fatica · *Studente IB*
 Incolli una volta il link del calendario e summative, formative e scadenze arrivano da sole, ognuna col colore della sua materia. Niente compiti da ricopiare.
 
 ### Widget e schermata di blocco
@@ -51,14 +72,14 @@ L'orario del giorno e le scadenze vivono sulla scrivania, dietro le finestre. To
 <p align="center"><img src="docs/widgets.png" alt="Widget orario e scadenze" width="900"></p>
 <p align="center"><img src="docs/lock.png" alt="Scadenza e musica sulla schermata di blocco" width="640"></p>
 
-### L'archivio della scuola
+### L'archivio della scuola · *Studente IB*
 Gli appunti dei ragazzi più grandi, divisi per **materia**, **classe** (MYP 1 → DP 2) e **raccolte** per argomento. Premi 👍 su quelli utili e salgono in cima. Non trovi qualcosa? Chiedilo nella **bacheca delle richieste**: chi ce l'ha lo carica per te.
 
 Si entra con l'email della scuola e ogni archivio lo vede solo chi studia lì. Funziona anche da Windows o da telefono su **[septemib.it](https://septemib.it)**.
 
 <p align="center"><img src="docs/archive.png" alt="L'archivio degli appunti" width="900"></p>
 
-### Workspaces
+### Workspaces · *Developer*
 Il browser di Septem, pensato per chi studia: **due mondi nella stessa finestra**. Da una parte la scuola (il documento dell'Extended Essay, ManageBac, le fonti della ricerca), dall'altra uno **spazio segreto** tutto tuo, con schede e accessi separati che non si vedono mai dall'altra parte.
 
 - **Ctrl+1** spazio principale, **Ctrl+2** spazio segreto, oppure scorri con **due dita** sulla barra laterale: passi da uno all'altro in un istante
@@ -69,7 +90,7 @@ Il browser di Septem, pensato per chi studia: **due mondi nella stessa finestra*
 
 <p align="center"><img src="docs/workspaces.png" alt="Workspaces" width="900"></p>
 
-### Claude nel notch *(opzionale)*
+### Claude nel notch · *Developer*
 Se usi l'app **Claude**, il notch capisce **da solo** quando sta lavorando (anche nel cloud, **zero token**: guarda solo l'attività dell'app) e ti avvisa quando ha finito. Per le task che girano sul Mac ti mostra anche a che passaggio sono, la lista dei passaggi, i file toccati e un grafico dell'attività. Quando ha finito o ti aspetta, te lo dice. La scheda compare solo mentre Claude è aperto e funziona da sola, senza installare niente.
 
 *(Facoltativo)* In Impostazioni › Claude puoi collegare il **Septem MCP**: Claude ti mostra anche i passaggi delle task nel cloud e può leggere il tuo orario e le scadenze di ManageBac, aggiungerti un compito o lasciarti un promemoria nel notch.
@@ -100,7 +121,7 @@ Dal logo di Septem nella barra in alto → **Aggiorna Septem…** (Septem ti avv
 
 **Posso usare il codice per un'app mia?** No: Septem è gratis da usare e il codice è visibile, ma non si può copiare, ripubblicare o vendere. Dettagli nella [licenza](LICENSE).
 
-**Voglio contribuire.** Le pull request sono benvenute. Si compila con `bash build.sh`: serve solo `swiftc`, niente Xcode.
+**Voglio contribuire.** Le pull request sono benvenute. Si compila con `bash build.sh`: serve solo `swiftc`, niente Xcode. Il Core sta in `Sources/`, ogni pacchetto in `Packs/<Nome>/` (compilato con `-D NOME` solo se scelto): `SEPTEM_PACKS="developer" bash build.sh` compila solo Core + Developer.
 
 ---
 

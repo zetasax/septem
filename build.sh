@@ -21,13 +21,42 @@ echo "🔨 Compilo (${ARCH})…"
 rm -rf "${BUILD}"
 mkdir -p "${BUILD}/${APP}.app/Contents/MacOS" "${BUILD}/${APP}.app/Contents/Resources"
 
+# Pacchetti: Septem Core (Sources/) + quelli scelti in Packs/<Nome>.
+# La scelta è in ~/Library/Application Support/Septem/packs (la scrivono install.sh e Impostazioni › Pacchetti),
+# oppure SEPTEM_PACKS="studente developer". Se non c'è nessuna scelta compilo tutti i pacchetti presenti.
+CHOICE="${HOME}/Library/Application Support/Septem/packs"
+if [ -n "${SEPTEM_PACKS:-}" ]; then
+  WANT="${SEPTEM_PACKS}"
+elif [ -f "${CHOICE}" ]; then
+  WANT="$(cat "${CHOICE}")"
+else
+  WANT="$(ls Packs 2>/dev/null | tr '[:upper:]' '[:lower:]' | tr '\n' ' ')"
+fi
+WANT="$(echo "${WANT}" | tr ',[:upper:]' ' [:lower:]')"
+
+FILES=(Sources/*.swift)
+FLAGS=()
+NAMES=()
+for dir in Packs/*/; do
+  [ -d "${dir}" ] || continue
+  name="$(basename "${dir}")"
+  low="$(echo "${name}" | tr '[:upper:]' '[:lower:]')"
+  if [[ " ${WANT} " == *" ${low} "* ]]; then
+    FILES+=("${dir}"*.swift)
+    FLAGS+=(-D "$(echo "${name}" | tr '[:lower:]' '[:upper:]')")
+    NAMES+=("${name}")
+  fi
+done
+if [ ${#NAMES[@]} -eq 0 ]; then echo "📦 Pacchetti: solo Core"; else echo "📦 Pacchetti: Core + ${NAMES[*]}"; fi
+
 xcrun swiftc \
   -O -whole-module-optimization \
   -swift-version 5 \
   -target "${ARCH}-apple-macos14.0" \
   -sdk "${SDK}" \
   -module-name Septem \
-  Sources/*.swift \
+  ${FLAGS[@]+"${FLAGS[@]}"} \
+  "${FILES[@]}" \
   -o "${BUILD}/${APP}.app/Contents/MacOS/${APP}"
 
 # "In riproduzione" di qualsiasi app (Spotify, Apple Music, YouTube…): piccola libreria letta da /usr/bin/perl

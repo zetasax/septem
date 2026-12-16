@@ -103,12 +103,14 @@ final class ScheduleModel: ObservableObject {
         timetable.entries = timetable.entries.filter { !$0.key.hasSuffix("-\(id)") }
     }
 
+    #if STUDENTE
     /// Adds an IB subject (e.g. "Physics HL") unless it's already there.
     func addIB(_ ib: IBSubject, level: String) {
         let name = level.isEmpty ? ib.name : "\(ib.name) \(level)"
         guard !timetable.subjects.contains(where: { $0.code == name || $0.name == name }) else { return }
         timetable.subjects.append(Subject(code: name, name: name, colorHex: ib.colorHex, symbol: ib.symbol))
     }
+    #endif
 
     /// Removes a subject and the timetable cells that used it.
     func removeSubject(_ code: String) {
