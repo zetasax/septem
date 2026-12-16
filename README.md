@@ -53,6 +53,7 @@ La prima volta si apre l'**installer di Septem**: scegli **Studente IB**, **Deve
 | Workspaces Pro | Spazi, preferiti, barra comandi, schermo diviso, anteprime, ritocchi, finestrina | | ✓ |
 | Claude nel notch | Timer, passaggi e avvisi quando Claude lavora (zero token) | | ✓ |
 | Septem MCP | Claude aggiorna il notch anche quando lavora nel cloud | | ✓ |
+| GitHub nel notch | Repository recenti, build delle Actions e notifiche, avviso quando una build finisce | | ✓ |
 
 Cambi moduli e colori quando vuoi da **Impostazioni › Personalizza** (o riapri l'installer da lì). I tuoi dati restano anche se togli un modulo: se lo rimetti ritrovi tutto. Agli aggiornamenti la scelta resta com'è.
 
@@ -118,6 +119,10 @@ Se usi l'app **Claude**, il notch capisce **da solo** quando sta lavorando (anch
 *(Facoltativo)* In Impostazioni › Claude puoi collegare il **Septem MCP**: Claude ti mostra anche i passaggi delle task nel cloud e può leggere il tuo orario e le scadenze di ManageBac, aggiungerti un compito o lasciarti un promemoria nel notch.
 
 <p align="center"><img src="docs/claude.png" alt="Claude nel notch" width="900"></p>
+
+### GitHub nel notch · *Developer*
+Scrivi il tuo nome utente in **Impostazioni › GitHub** e nel notch compare una scheda con i repository che hai toccato di recente, lo stato dell'ultima build delle **GitHub Actions** (in corso, riuscita, fallita) e quanto è durata. Quando una build che stava girando finisce, il notch te lo dice. Con un token *(facoltativo, salvato nel Portachiavi)* vedi anche le notifiche non lette e i repository privati. Consuma pochissimo: una richiesta ogni 5 minuti (ogni 45 secondi solo mentre una build gira), e se non è cambiato niente GitHub non manda dati.
+
 
 ### E poi
 - **Qualsiasi musica o video**: Spotify, Apple Music, YouTube in Safari o Chrome, podcast… copertina, play/pausa e brano successivo nel notch, nel widget e sulla schermata di blocco

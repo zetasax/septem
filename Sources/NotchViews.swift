@@ -272,6 +272,22 @@ struct PeekView: View {
                 }
                 Spacer(minLength: 8)
             }
+        case .github(let title, let subtitle, let ok):
+            HStack(spacing: 10) {
+                let color: Color = ok == true ? .green : (ok == false ? Color(red: 1, green: 0.42, blue: 0.4) : .white.opacity(0.6))
+                ZStack {
+                    Circle().fill(color.opacity(0.18))
+                    Image(systemName: ok == true ? "checkmark" : (ok == false ? "xmark" : "stop.fill"))
+                        .font(.system(size: 13, weight: .bold)).foregroundStyle(color)
+                        .symbolEffect(.bounce, value: title)
+                }
+                .frame(width: 30, height: 30)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                    Text(subtitle).font(.system(size: 11)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                }
+                Spacer(minLength: 8)
+            }
         case .message(let title, let subtitle):
             VStack(spacing: 1) {
                 Text(title).font(.system(size: 13, weight: .semibold))
@@ -348,6 +364,12 @@ struct ExpandedView: View {
                 case .claude:
                     #if CLAUDE
                     ClaudeTab(claude: c.claude).transition(tabTransition)
+                    #else
+                    EmptyView()
+                    #endif
+                case .github:
+                    #if GITHUB
+                    GitHubTab(gh: c.github, openSettings: c.openSettings).transition(tabTransition)
                     #else
                     EmptyView()
                     #endif

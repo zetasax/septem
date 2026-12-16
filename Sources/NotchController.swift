@@ -98,7 +98,7 @@ final class NotchController: ObservableObject {
     enum Mode: Equatable { case collapsed, peek, expanded }
 
     enum Tab: String, CaseIterable, Identifiable {
-        case music, school, homework, stats, claude
+        case music, school, homework, stats, claude, github
         var id: String { rawValue }
         var symbol: String {
             switch self {
@@ -107,6 +107,7 @@ final class NotchController: ObservableObject {
             case .homework: return "checklist"
             case .stats: return "chart.bar.fill"
             case .claude: return "sparkles"
+            case .github: return "arrow.triangle.branch"
             }
         }
     }
@@ -119,6 +120,7 @@ final class NotchController: ObservableObject {
         case battery(Int, Bool)
         case message(String, String)
         case claude(String, String, String)   // titolo, sottotitolo, simbolo
+        case github(String, String, Bool?)    // titolo, sottotitolo, riuscita
     }
 
     enum Activity: Equatable {
@@ -155,6 +157,12 @@ final class NotchController: ObservableObject {
     #else
     private var claudeVisible: Bool { false }
     #endif
+    #if GITHUB
+    let github = GitHubMonitor.shared
+    private var githubVisible: Bool { github.visible }
+    #else
+    private var githubVisible: Bool { false }
+    #endif
 
     /// La scheda da cui partire: la scuola se c'è, sennò i compiti, sennò la musica.
     static var homeTab: Tab {
@@ -171,6 +179,7 @@ final class NotchController: ObservableObject {
             case .school: return Feature.orario.installed
             case .homework: return Feature.compiti.installed || Feature.managebac.installed
             case .claude: return claudeVisible
+            case .github: return githubVisible
             default: return true
             }
         }
@@ -199,6 +208,7 @@ final class NotchController: ObservableObject {
         let ok = (saved == .school && Feature.orario.installed)
             || (saved == .homework && (Feature.compiti.installed || Feature.managebac.installed))
             || saved == .music || saved == .stats
+            || (saved == .github && Feature.github.installed)
         self.tab = ok ? saved : home
 
         let p = NotchPanel(frame: .zero)
@@ -245,6 +255,14 @@ final class NotchController: ObservableObject {
             if self.tab == .claude && !self.claude.visible { self.tab = NotchController.homeTab }
             self.refreshActivity()
         }
+        #endif
+        #if GITHUB
+        github.objectWillChange.receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                if self.tab == .github && !self.github.visible { self.tab = NotchController.homeTab }
+                self.objectWillChange.send()
+            }.store(in: &cancellables)
         #endif
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .receive(on: RunLoop.main)

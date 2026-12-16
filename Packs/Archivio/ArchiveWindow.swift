@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 /// La WebView esiste SOLO mentre la finestra è aperta: chiusa la finestra, viene distrutta → zero consumo.
 @MainActor
 final class ArchiveWindowController: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate {
-    static let url = URL(string: "https://septemib.it/")!
+    static let url = URL(string: "https://septemib.it/archivio")!
 
     private var window: NSWindow?
     private var web: WKWebView?

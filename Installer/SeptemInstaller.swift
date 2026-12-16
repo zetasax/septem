@@ -26,8 +26,9 @@ let modules: [Module] = [
     Module(id: "archivio", title: "Archivio della scuola", detail: "Appunti e foto della tua scuola su septemib.it", symbol: "books.vertical.fill", group: "Scuola", kb: 110, energy: 0),
     Module(id: "workspaces", title: "Workspaces", detail: "Browser leggero con due pagine: Normale e Privata", symbol: "rectangle.split.2x1.fill", group: "Browser", kb: 980, energy: 0),
     Module(id: "workspacespro", title: "Workspaces Pro", detail: "Spazi, preferiti, barra comandi, schermo diviso, anteprime, ritocchi", symbol: "square.stack.3d.up.fill", group: "Browser", kb: 1_300, energy: 0.3, requires: ["workspaces"]),
-    Module(id: "claude", title: "Claude nel notch", detail: "Timer, passaggi e avvisi quando Claude lavora (zero token)", symbol: "sparkles", group: "Claude", kb: 650, energy: 1.0),
-    Module(id: "mcp", title: "Septem MCP", detail: "Claude aggiorna il notch anche quando lavora nel cloud", symbol: "point.3.connected.trianglepath.dotted", group: "Claude", kb: 300, energy: 0.2, requires: ["claude"]),
+    Module(id: "claude", title: "Claude nel notch", detail: "Timer, passaggi e avvisi quando Claude lavora (zero token)", symbol: "sparkles", group: "Sviluppo", kb: 650, energy: 1.0),
+    Module(id: "mcp", title: "Septem MCP", detail: "Claude aggiorna il notch anche quando lavora nel cloud", symbol: "point.3.connected.trianglepath.dotted", group: "Sviluppo", kb: 300, energy: 0.2, requires: ["claude"]),
+    Module(id: "github", title: "GitHub nel notch", detail: "Repository recenti, build delle Actions e notifiche", symbol: "arrow.triangle.branch", group: "Sviluppo", kb: 240, energy: 0.15),
 ]
 
 enum Preset: String, CaseIterable, Identifiable {
@@ -38,14 +39,14 @@ enum Preset: String, CaseIterable, Identifiable {
     var tagline: String {
         switch self {
         case .studente: return "Orario, compiti, ManageBac, archivio e un browser leggero."
-        case .developer: return "Claude nel notch e un browser completo per lavorare."
+        case .developer: return "Claude e GitHub nel notch e un browser completo per lavorare."
         case .custom: return "Scegli tu, funzione per funzione."
         }
     }
     var ids: Set<String> {
         switch self {
         case .studente: return ["orario", "compiti", "managebac", "archivio", "workspaces"]
-        case .developer: return ["claude", "mcp", "workspaces", "workspacespro"]
+        case .developer: return ["claude", "mcp", "github", "workspaces", "workspacespro"]
         case .custom: return ["orario", "compiti", "workspaces"]
         }
     }
@@ -558,7 +559,7 @@ struct PresetCard: View {
 
 struct CustomView: View {
     @ObservedObject var m = Installer.shared
-    private let groups = ["Scuola", "Browser", "Claude"]
+    private let groups = ["Scuola", "Browser", "Sviluppo"]
 
     var body: some View {
         VStack(spacing: 16) {

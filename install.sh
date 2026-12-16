@@ -4,8 +4,8 @@
 #   curl -fsSL https://raw.githubusercontent.com/zetasax/septem/main/install.sh | bash
 #
 # Septem = Core (notch, musica, statistiche, schermata di blocco) + i moduli che scegli:
-#   orario · compiti · managebac · archivio · workspaces · workspacespro · claude · mcp
-#   preset: studente (orario compiti managebac archivio workspaces), developer (claude mcp workspacespro)
+#   orario · compiti · managebac · archivio · workspaces · workspacespro · claude · mcp · github
+#   preset: studente (orario compiti managebac archivio workspaces), developer (claude mcp github workspacespro)
 # La prima volta si apre l'installer di Septem: scegli Studente, Developer o Personalizza e i tuoi due colori.
 # Dal Terminale, senza finestra:
 #   curl -fsSL https://raw.githubusercontent.com/zetasax/septem/main/install.sh | SEPTEM_PACKS="developer" bash
@@ -118,7 +118,7 @@ fi
 # ---- Aggiornamento / installazione senza finestra ----
 WANT=" $(tr ',[:upper:]' ' [:lower:]' < "${CHOICE}") "
 WANT="${WANT// studente / orario compiti managebac archivio workspaces }"
-WANT="${WANT// developer / claude mcp workspaces workspacespro }"
+WANT="${WANT// developer / claude mcp github workspaces workspacespro }"
 echo "📦 Moduli:${WANT}"
 # I moduli non scelti non finiscono sul Mac (con "tutto" restano tutti).
 if [[ "${WANT}" != *" tutto "* && "${WANT}" != *" all "* ]]; then

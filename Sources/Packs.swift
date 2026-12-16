@@ -9,10 +9,10 @@ import SwiftUI
 //
 // I preset dell'installer sono solo gruppi di moduli:
 //   Studente IB → orario, compiti, managebac, archivio, workspaces
-//   Developer   → claude, mcp, workspacespro (che include workspaces)
+//   Developer   → claude, mcp, github, workspacespro (che include workspaces)
 
 enum Feature: String, CaseIterable, Identifiable {
-    case orario, compiti, managebac, archivio, workspaces, workspacespro, claude, mcp
+    case orario, compiti, managebac, archivio, workspaces, workspacespro, claude, mcp, github
     var id: String { rawValue }
 
     var title: String {
@@ -25,6 +25,7 @@ enum Feature: String, CaseIterable, Identifiable {
         case .workspacespro: return "Workspaces Pro"
         case .claude: return "Claude nel notch"
         case .mcp: return "Septem MCP"
+        case .github: return "GitHub nel notch"
         }
     }
 
@@ -38,6 +39,7 @@ enum Feature: String, CaseIterable, Identifiable {
         case .workspacespro: return "Browser completo: spazi, preferiti, barra comandi, schermo diviso, anteprime, ritocchi"
         case .claude: return "Timer, passaggi e avvisi quando Claude lavora (zero token)"
         case .mcp: return "Claude aggiorna il notch anche quando lavora nel cloud"
+        case .github: return "Repository recenti, build delle Actions e notifiche, con un avviso quando una build finisce"
         }
     }
 
@@ -51,6 +53,7 @@ enum Feature: String, CaseIterable, Identifiable {
         case .workspacespro: return "square.stack.3d.up.fill"
         case .claude: return "sparkles"
         case .mcp: return "point.3.connected.trianglepath.dotted"
+        case .github: return "arrow.triangle.branch"
         }
     }
 
@@ -105,6 +108,12 @@ enum Feature: String, CaseIterable, Identifiable {
             #else
             return false
             #endif
+        case .github:
+            #if GITHUB
+            return true
+            #else
+            return false
+            #endif
         }
     }
 
@@ -146,7 +155,7 @@ enum Preset: String, CaseIterable, Identifiable {
     var features: Set<Feature> {
         switch self {
         case .studente: return [.orario, .compiti, .managebac, .archivio, .workspaces]
-        case .developer: return [.claude, .mcp, .workspaces, .workspacespro]
+        case .developer: return [.claude, .mcp, .github, .workspaces, .workspacespro]
         }
     }
 }

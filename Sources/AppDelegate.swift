@@ -46,6 +46,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         ClaudeMonitor.shared.start()
         #endif
+        #if GITHUB
+        GitHubMonitor.shared.onRunFinished = { [weak self] title, subtitle, ok in
+            self?.notch.showPeek(.github(title, subtitle, ok), duration: 4)
+        }
+        GitHubMonitor.shared.start()
+        #endif
         #if MCP
         MCPBridge.shared.start(homework: homework) { [weak self] title, subtitle in
             self?.notch.showPeek(.message(title, subtitle), duration: 4)

@@ -120,6 +120,9 @@ struct GeneralSettings: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             #endif
+            #if GITHUB
+            GitHubSettingsSection()
+            #endif
             Section("Sistema") {
                 Toggle("Apri Septem al login (sempre attivo)", isOn: Binding(
                     get: { loginEnabled },
@@ -626,10 +629,10 @@ struct ThemePreview: View {
 struct Estimate {
     static let coreKB = 3_400
     static let kb: [Feature: Int] = [.orario: 260, .compiti: 90, .managebac: 520, .archivio: 110,
-                                      .workspaces: 980, .workspacespro: 1_300, .claude: 650, .mcp: 300]
+                                      .workspaces: 980, .workspacespro: 1_300, .claude: 650, .mcp: 300, .github: 240]
     /// 0 = niente, 1 = pochissimo… quanto lavora in sottofondo.
     static let energy: [Feature: Double] = [.orario: 0.4, .compiti: 0, .managebac: 0.3, .archivio: 0,
-                                             .workspaces: 0, .workspacespro: 0.3, .claude: 1.0, .mcp: 0.2]
+                                             .workspaces: 0, .workspacespro: 0.3, .claude: 1.0, .mcp: 0.2, .github: 0.15]
 
     let features: Set<Feature>
     init(_ f: Set<Feature>) { features = f }
