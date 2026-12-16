@@ -81,6 +81,11 @@ final class Updater {
     /// Lancia l'installazione staccata da Septem: build.sh chiude e riapre l'app alla fine.
     private func run(setup: Bool = false) {
         let log = Storage.url("update.log").path
+        // Un'installazione alla volta: se ne parte un'altra, si cancellerebbero i file a vicenda.
+        if watch?.isValid == true {
+            onStatus?("Sto già reinstallando Septem", "Aspetta che finisca: si riapre da solo")
+            return
+        }
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/bash")
         // Se Septem arriva da un ramo di prova, aggiungere/togliere moduli resta su quel ramo.

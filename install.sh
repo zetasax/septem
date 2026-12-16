@@ -18,13 +18,26 @@ SUPPORT="${HOME}/Library/Application Support/Septem"
 DIR="${SUPPORT}/src"
 CHOICE="${SUPPORT}/packs"
 TMP="$(mktemp -d)"
-trap 'rm -rf "${TMP}"' EXIT
 
 if ! xcode-select -p >/dev/null 2>&1; then
   echo "❌ Mancano gli strumenti di sviluppo Apple. Scrivi: xcode-select --install  e poi riprova."
   exit 1
 fi
 mkdir -p "${SUPPORT}"
+
+# Una sola installazione alla volta: due insieme si cancellerebbero i file a vicenda.
+LOCK="${SUPPORT}/install.lock"
+if ! mkdir "${LOCK}" 2>/dev/null; then
+  if [ -f "${LOCK}/pid" ] && kill -0 "$(cat "${LOCK}/pid")" 2>/dev/null; then
+    echo "❌ C'è già un'installazione di Septem in corso: aspetta che finisca (circa un minuto)."
+    rm -rf "${TMP}"
+    exit 1
+  fi
+  rm -rf "${LOCK}"
+  mkdir "${LOCK}"
+fi
+echo $$ > "${LOCK}/pid"
+trap 'rm -rf "${TMP}" "${LOCK}"' EXIT
 
 # ---- Scarico ----
 echo "⬇️  Scarico Septem…"
