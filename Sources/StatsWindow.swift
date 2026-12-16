@@ -4,6 +4,7 @@ import SwiftUI
 
 struct StatsWindowView: View {
     @ObservedObject var stats: StatsStore
+    @ObservedObject var palette = PaletteWatcher.shared
     private let rangeState = State<StatsRange>(initialValue: .week)
     private var range: StatsRange { get { rangeState.wrappedValue } nonmutating set { rangeState.wrappedValue = newValue } }
 
@@ -52,9 +53,10 @@ struct StatsWindowView: View {
             .padding(.vertical, 34)
         }
         .frame(minWidth: 820, minHeight: 700)
-        .background(Color(white: 0.04).ignoresSafeArea())
-        .foregroundStyle(.white)
-        .environment(\.colorScheme, .dark)
+        .background(Palette.paper.ignoresSafeArea())
+        .foregroundStyle(Palette.ink)
+        .environment(\.colorScheme, Palette.scheme)
+        .id(palette.version)
     }
 
     // MARK: Pieces
@@ -73,7 +75,7 @@ struct StatsWindowView: View {
                             Text(r.rawValue.uppercased())
                                 .font(.system(size: 11, weight: .semibold, design: .monospaced)).tracking(1)
                                 .opacity(range == r ? 1 : 0.4)
-                            Rectangle().fill(Color.white).frame(height: 1.5).opacity(range == r ? 1 : 0)
+                            Rectangle().fill(Palette.ink).frame(height: 1.5).opacity(range == r ? 1 : 0)
                         }
                         .fixedSize()
                         .contentShape(Rectangle())
@@ -136,7 +138,7 @@ struct StatsWindowView: View {
     }
 
     private var divider: some View {
-        Rectangle().fill(Color.white.opacity(0.15)).frame(width: 0.5, height: 56).padding(.trailing, 16)
+        Rectangle().fill(Palette.ink.opacity(0.15)).frame(width: 0.5, height: 56).padding(.trailing, 16)
     }
 
     private func peakSentence(_ s: StatsSummary) -> String {
@@ -163,7 +165,7 @@ struct StatsWindowView: View {
                         Text(c.id.uppercased()).font(.system(size: 11, weight: .medium, design: .monospaced))
                             .tracking(1).frame(width: 120, alignment: .leading).opacity(0.7)
                         GeometryReader { g in
-                            Rectangle().fill(Color.white)
+                            Rectangle().fill(Palette.ink)
                                 .frame(width: max(1, g.size.width * c.minutes / total), height: 2)
                                 .frame(maxHeight: .infinity, alignment: .center)
                         }
@@ -177,7 +179,7 @@ struct StatsWindowView: View {
     }
 
     private var hairline: some View {
-        Rectangle().fill(Color.white.opacity(0.15)).frame(height: 0.5)
+        Rectangle().fill(Palette.ink.opacity(0.15)).frame(height: 0.5)
     }
 
     private func kicker(_ t: String) -> some View {
@@ -198,7 +200,7 @@ struct HourClock: View {
             let r0 = side * 0.2
             let r1 = side * 0.44
             ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r0, y: c.y - r0, width: r0 * 2, height: r0 * 2)),
-                       with: .color(.white.opacity(0.15)), lineWidth: 0.5)
+                       with: .color(Palette.ink.opacity(0.15)), lineWidth: 0.5)
             for h in hours {
                 let a = Double(h.id) / 24 * 2 * Double.pi - Double.pi / 2
                 let ca = CGFloat(cos(a)), sa = CGFloat(sin(a))
@@ -206,13 +208,13 @@ struct HourClock: View {
                 var p = Path()
                 p.move(to: CGPoint(x: c.x + ca * (r0 + 6), y: c.y + sa * (r0 + 6)))
                 p.addLine(to: CGPoint(x: c.x + ca * (r0 + 6 + len), y: c.y + sa * (r0 + 6 + len)))
-                ctx.stroke(p, with: .color(.white.opacity(h.minutes > 0 ? 0.95 : 0.15)),
+                ctx.stroke(p, with: .color(Palette.ink.opacity(h.minutes > 0 ? 0.95 : 0.15)),
                            style: StrokeStyle(lineWidth: 5, lineCap: .round))
             }
             for (h, label) in [(0, "00"), (6, "06"), (12, "12"), (18, "18")] {
                 let a = Double(h) / 24 * 2 * Double.pi - Double.pi / 2
                 let rr = r1 + 14
-                ctx.draw(Text(label).font(.system(size: 10, design: .monospaced)).foregroundColor(.white.opacity(0.45)),
+                ctx.draw(Text(label).font(.system(size: 10, design: .monospaced)).foregroundColor(Palette.ink.opacity(0.45)),
                          at: CGPoint(x: c.x + CGFloat(cos(a)) * rr, y: c.y + CGFloat(sin(a)) * rr))
             }
         }
@@ -231,8 +233,8 @@ struct DayDots: View {
             ForEach(days) { d in
                 VStack(spacing: 6) {
                     ZStack {
-                        Circle().stroke(Color.white.opacity(0.18), lineWidth: 0.5)
-                        Circle().fill(Color.white)
+                        Circle().stroke(Palette.ink.opacity(0.18), lineWidth: 0.5)
+                        Circle().fill(Palette.ink)
                             .padding(CGFloat(1 - d.minutes / maxV) * (few ? 15 : 8))
                             .opacity(d.minutes > 0 ? 1 : 0)
                     }
@@ -263,8 +265,8 @@ struct Stamp: View {
                 .frame(maxWidth: 260)
         }
         .padding(.horizontal, 20).padding(.vertical, 14)
-        .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.white, lineWidth: 2))
-        .overlay(RoundedRectangle(cornerRadius: 2).stroke(Color.white.opacity(0.6), lineWidth: 0.5).padding(4))
+        .overlay(RoundedRectangle(cornerRadius: 4).stroke(Palette.ink, lineWidth: 2))
+        .overlay(RoundedRectangle(cornerRadius: 2).stroke(Palette.ink.opacity(0.6), lineWidth: 0.5).padding(4))
         .rotationEffect(.degrees(-4))
     }
 }
@@ -326,12 +328,12 @@ struct Receipt: View {
                 .padding(.top, 4)
         }
         .padding(20)
-        .background(Color.white.opacity(0.035))
-        .overlay(Rectangle().stroke(Color.white.opacity(0.25), style: StrokeStyle(lineWidth: 0.5, dash: [3, 3])))
+        .background(Palette.ink.opacity(0.035))
+        .overlay(Rectangle().stroke(Palette.ink.opacity(0.25), style: StrokeStyle(lineWidth: 0.5, dash: [3, 3])))
     }
 
     private var dash: some View {
-        DashedLine().stroke(Color.white.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(height: 1)
+        DashedLine().stroke(Palette.ink.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(height: 1)
     }
 }
 

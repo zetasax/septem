@@ -1,5 +1,3 @@
-// Workspaces fa parte dei pacchetti Studente IB e Developer: c'è se ne hai scelto almeno uno.
-#if STUDENTE || DEVELOPER
 import AppKit
 import SwiftUI
 import WebKit
@@ -7,10 +5,30 @@ import UniformTypeIdentifiers
 
 // MARK: - Workspaces
 //
-// Un mini-browser leggero di Septem: barra delle schede a sinistra e due spazi nella stessa finestra.
-//  • Spazio 1: principale.  • Spazio 2: segreto, con schede e accessi tutti suoi.
-// Si cambia con Ctrl+1 / Ctrl+2, ⌘⌥← / ⌘⌥→, oppure scorrendo con due dita sulla barra laterale.
+// Il browser di Septem: barra laterale a sinistra e più "pagine" (spazi) nella stessa finestra.
+//  • Normale: i tuoi siti di tutti i giorni.  • Privata: schede e accessi tutti suoi.
+// Si cambia con Ctrl+1 / Ctrl+2…, ⌘⌥← / ⌘⌥→, oppure scorrendo con due dita sulla barra laterale.
 // Usa il motore di Safari già presente in macOS; le schede che non guardi da tempo "si addormentano".
+// Con il modulo Workspaces Pro (Packs/WorkspacesPro) arrivano spazi illimitati, preferiti, barra comandi,
+// schermo diviso, anteprime, archivio automatico, ritocchi ai siti, mini player e finestrina veloce.
+
+// MARK: - Spazi
+
+struct WSSpace: Codable, Identifiable, Equatable {
+    var id: UUID
+    var name: String
+    var symbol: String
+    var colorHex: String?          // nil = i colori di Septem
+    var separateData: Bool         // cookie e accessi solo suoi
+
+    static let normale = WSSpace(id: UUID(uuidString: "5E97E000-5EC2-4E70-8000-000000000001") ?? UUID(),
+                                 name: "Normale", symbol: "globe", colorHex: nil, separateData: false)
+    // Stesso identificativo dello "spazio segreto" di prima: gli accessi fatti restano.
+    static let privata = WSSpace(id: UUID(uuidString: "5E97E000-5EC2-4E70-8000-000000000002") ?? UUID(),
+                                 name: "Privata", symbol: "eye.slash.fill", colorHex: nil, separateData: true)
+}
+
+// MARK: - Schede
 
 @MainActor
 final class WSTab: ObservableObject, Identifiable {
@@ -21,6 +39,7 @@ final class WSTab: ObservableObject, Identifiable {
     @Published var progress: Double = 0 { didSet { owner?.tabChanged(self) } }
     @Published var canBack = false { didSet { owner?.tabChanged(self) } }
     @Published var canForward = false { didSet { owner?.tabChanged(self) } }
+    @Published var playing = false            // sta suonando audio o video (lo dice la pagina)
     weak var owner: WorkspacesModel?
     /// Nome scelto da te per una scheda salvata (vince sul titolo della pagina).
     @Published var customName: String? { didSet { owner?.changed() } }
@@ -36,10 +55,19 @@ final class WSTab: ObservableObject, Identifiable {
     }
 
     var isBlank: Bool { url.isEmpty && webView == nil }
-    var host: String { URL(string: url)?.host?.replacingOccurrences(of: "www.", with: "") ?? "" }
+    var host: String { WSTab.host(of: url) }
     var displayTitle: String {
         if let n = customName, !n.trimmingCharacters(in: .whitespaces).isEmpty { return n }
         return !title.isEmpty ? title : (host.isEmpty ? "Nuova scheda" : host)
+    }
+    /// Una scheda salvata che hai portato altrove: il suo indirizzo non è più quello salvato.
+    var wandered: Bool {
+        guard let p = pinnedURL else { return false }
+        return WSTab.host(of: p) != host || URL(string: p)?.path != URL(string: url)?.path
+    }
+
+    static func host(of url: String) -> String {
+        URL(string: url)?.host?.replacingOccurrences(of: "www.", with: "") ?? ""
     }
 
     func attach(_ w: WKWebView) {
@@ -76,6 +104,7 @@ final class WSTab: ObservableObject, Identifiable {
         webView = nil
         loading = false
         progress = 0
+        playing = false
     }
 }
 
@@ -113,24 +142,39 @@ enum WSDrop {
     case pinned(before: UUID?)     // salvate (prima di un elemento, o in fondo)
     case folder(UUID)              // dentro una cartella
     case today(before: UUID?)      // temporanee
+    case favorite                  // preferiti (Workspaces Pro)
 }
+
+extension WSDrop {
+    var isToday: Bool { if case .today = self { return true } else { return false } }
+}
+
+// MARK: - Modello
 
 @MainActor
 final class WorkspacesModel: ObservableObject {
-    static let names = ["Principale", "Segreto"]
-
+    @Published var spaces: [WSSpace] = [.normale, .privata]
     /// Sopra: schede salvate e cartelle. Sotto: schede temporanee ("Oggi").
     @Published var pinned: [[WSNode]] = [[], []] { didSet { adopt() } }
     @Published var tabs: [[WSTab]] = [[], []] { didSet { adopt() } }
+    /// Preferiti: in alto, uguali in tutti gli spazi (Workspaces Pro).
+    @Published var favorites: [WSTab] = [] { didSet { adopt() } }
     @Published var selected: [UUID?] = [nil, nil]
+    /// Schede affiancate nello schermo diviso, per spazio (Workspaces Pro).
+    @Published var split: [[UUID]] = [[], []]
     @Published var current = 0
     @Published var drag: CGFloat = 0
     @Published var address = ""
     @Published var sidebarHidden = false
     @Published var focusAddress = 0          // cambia → il campo indirizzo prende il focus
-    @Published var renaming: UUID?           // cartella che si sta rinominando
+    @Published var renaming: UUID?           // scheda o cartella che si sta rinominando
+    @Published var lastMedia: UUID?          // l'ultima scheda che ha suonato (mini player, Workspaces Pro)
+
+    var count: Int { spaces.count }
+    var space: WSSpace { spaces[current] }
 
     func adopt() {
+        favorites.forEach { $0.owner = self }
         tabs.joined().forEach { $0.owner = self }
         for list in pinned {
             for n in list {
@@ -155,9 +199,11 @@ final class WorkspacesModel: ObservableObject {
             }
         }
     }
-    func allTabs(_ s: Int) -> [WSTab] { pinnedTabs(s) + tabs[s] }
-    var everyTab: [WSTab] { allTabs(0) + allTabs(1) }
-    func space(of t: WSTab) -> Int? { (0..<2).first { s in allTabs(s).contains { $0.id == t.id } } }
+    /// Tutte le schede che si possono mostrare nello spazio s (i preferiti valgono ovunque).
+    func allTabs(_ s: Int) -> [WSTab] { favorites + pinnedTabs(s) + tabs[s] }
+    var everyTab: [WSTab] { favorites + (0..<count).flatMap { pinnedTabs($0) + tabs[$0] } }
+    func space(of t: WSTab) -> Int? { (0..<count).first { s in (pinnedTabs(s) + tabs[s]).contains { $0.id == t.id } } }
+    func isFavorite(_ t: WSTab) -> Bool { favorites.contains { $0.id == t.id } }
     var folders: [WSFolder] {
         pinned[current].compactMap { n -> WSFolder? in if case .folder(let f) = n { return f } else { return nil } }
     }
@@ -179,11 +225,29 @@ final class WorkspacesModel: ObservableObject {
         if urlChanged { address = t.url }
     }
 
+    // MARK: Spazi
+
+    func addSpace(_ sp: WSSpace) {
+        spaces.append(sp)
+        pinned.append([]); tabs.append([]); selected.append(nil); split.append([])
+        changed()
+    }
+
+    /// Toglie uno spazio e le sue schede (ne resta sempre almeno uno).
+    func removeSpace(_ i: Int) {
+        guard count > 1, spaces.indices.contains(i) else { return }
+        (pinnedTabs(i) + tabs[i]).forEach { $0.sleep() }
+        spaces.remove(at: i); pinned.remove(at: i); tabs.remove(at: i); selected.remove(at: i); split.remove(at: i)
+        current = min(current, count - 1)
+        changed()
+    }
+
     // MARK: Spostamenti (trascinamento, ⌘D, menu)
 
-    /// Toglie una scheda o una cartella da dov'è, nello spazio s.
+    /// Toglie una scheda o una cartella da dov'è, nello spazio s (o dai preferiti).
     @discardableResult
     func detach(_ id: UUID, in s: Int) -> WSNode? {
+        if let i = favorites.firstIndex(where: { $0.id == id }) { return .tab(favorites.remove(at: i)) }
         if let i = tabs[s].firstIndex(where: { $0.id == id }) { return .tab(tabs[s].remove(at: i)) }
         if let i = pinned[s].firstIndex(where: { $0.id == id }) { return pinned[s].remove(at: i) }
         for n in pinned[s] {
@@ -197,12 +261,18 @@ final class WorkspacesModel: ObservableObject {
         switch drop {
         case .pinned(let b), .today(let b): if b == id { return }
         case .folder(let f): if f == id { return }
+        case .favorite: break
         }
         // Una scheda vuota non si salva.
         if let t = allTabs(s).first(where: { $0.id == id }), t.url.isEmpty, !(drop.isToday) { return }
         guard let node = detach(id, in: s) else { return }
 
         switch (node, drop) {
+        case (.tab(let t), .favorite):
+            if t.pinnedURL == nil { t.pinnedURL = t.url }
+            favorites.append(t)
+        case (.folder(let f), .favorite):
+            pinned[s].append(.folder(f))
         case (.tab(let t), .today(let before)):
             t.pinnedURL = nil
             let i = before.flatMap { b in tabs[s].firstIndex { $0.id == b } } ?? tabs[s].count
@@ -248,7 +318,7 @@ final class WorkspacesModel: ObservableObject {
         changed()
     }
 
-    // MARK: Salvataggio (solo indirizzi, titoli e cartelle)
+    // MARK: Salvataggio (solo indirizzi, titoli, cartelle e spazi)
 
     private struct Saved: Codable {
         struct T: Codable { var id: UUID; var url: String; var title: String; var pinnedURL: String?; var name: String? }
@@ -257,6 +327,9 @@ final class WorkspacesModel: ObservableObject {
         var pinned: [[N]]?
         var selected: [UUID?]
         var current: Int
+        var spaces: [WSSpace]?
+        var favorites: [T]?
+        var split: [[UUID]]?
     }
 
     private static let file = "workspaces.json"
@@ -273,21 +346,29 @@ final class WorkspacesModel: ObservableObject {
     }
 
     func load() {
-        guard let s = Storage.load(Saved.self, Self.file), s.tabs.count == 2 else { return }
+        guard let s = Storage.load(Saved.self, Self.file) else { return }
+        let sp = s.spaces ?? [.normale, .privata]
+        let n = sp.count
+        guard n > 0, s.tabs.count == n else { return }
+        spaces = sp
         tabs = s.tabs.map { $0.map(Self.make) }
-        if let p = s.pinned, p.count == 2 {
+        if let p = s.pinned, p.count == n {
             pinned = p.map { list in
-                list.compactMap { n -> WSNode? in
-                    if let t = n.tab { return .tab(Self.make(t)) }
-                    if let name = n.folder {
-                        return .folder(WSFolder(id: n.id, name: name, open: n.open ?? true, tabs: (n.tabs ?? []).map(Self.make)))
+                list.compactMap { node -> WSNode? in
+                    if let t = node.tab { return .tab(Self.make(t)) }
+                    if let name = node.folder {
+                        return .folder(WSFolder(id: node.id, name: name, open: node.open ?? true, tabs: (node.tabs ?? []).map(Self.make)))
                     }
                     return nil
                 }
             }
+        } else {
+            pinned = Array(repeating: [], count: n)
         }
-        selected = s.selected.count == 2 ? s.selected : [nil, nil]
-        current = min(1, max(0, s.current))
+        favorites = (s.favorites ?? []).map(Self.make)
+        selected = s.selected.count == n ? s.selected : Array(repeating: nil, count: n)
+        split = (s.split?.count == n ? s.split : nil) ?? Array(repeating: [], count: n)
+        current = min(n - 1, max(0, s.current))
     }
 
     func save() {
@@ -304,7 +385,8 @@ final class WorkspacesModel: ObservableObject {
                     }
                 }
                 let s = Saved(tabs: self.tabs.map { $0.filter { !$0.url.isEmpty }.map(Self.dump) },
-                              pinned: pinned, selected: self.selected, current: self.current)
+                              pinned: pinned, selected: self.selected, current: self.current,
+                              spaces: self.spaces, favorites: self.favorites.map(Self.dump), split: self.split)
                 Storage.save(s, Self.file)
             }
         }
@@ -313,8 +395,107 @@ final class WorkspacesModel: ObservableObject {
     }
 }
 
-extension WSDrop {
-    var isToday: Bool { if case .today = self { return true } else { return false } }
+// MARK: - Icone dei siti
+
+/// Le icone dei siti (favicon): prese dalla pagina la prima volta che la apri e tenute sul Mac,
+/// così le schede addormentate o riaperte domani hanno già la loro icona. Una richiesta per sito, una volta.
+@MainActor
+final class WSIcons: ObservableObject {
+    static let shared = WSIcons()
+    @Published private(set) var images: [String: NSImage] = [:]
+    private var tried: Set<String> = []
+    private let session: URLSession = {
+        let c = URLSessionConfiguration.ephemeral
+        c.timeoutIntervalForRequest = 10
+        return URLSession(configuration: c)
+    }()
+
+    private var dir: URL {
+        let d = Storage.url("favicons")
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        return d
+    }
+    private func file(_ host: String) -> URL { dir.appendingPathComponent(host.replacingOccurrences(of: "/", with: "_") + ".png") }
+
+    func image(_ host: String) -> NSImage? { images[host] }
+
+    /// Chiamata quando una riga appare: carica l'icona dal disco, oppure prova /favicon.ico del sito.
+    func ensure(_ host: String) {
+        guard !host.isEmpty, images[host] == nil, !tried.contains(host) else { return }
+        tried.insert(host)
+        if let img = NSImage(contentsOf: file(host)) { images[host] = img; return }
+        if let u = URL(string: "https://\(host)/favicon.ico") { fetch(u, host: host) }
+    }
+
+    /// Dopo che una pagina ha finito di caricarsi: chiede alla pagina la sua icona migliore.
+    func learn(from web: WKWebView) {
+        guard let host = web.url?.host?.replacingOccurrences(of: "www.", with: ""), !host.isEmpty else { return }
+        if FileManager.default.fileExists(atPath: file(host).path) { if images[host] == nil { ensure(host) }; return }
+        let js = """
+        (function(){var best=null,bs=-1;document.querySelectorAll('link[rel~="icon"],link[rel="apple-touch-icon"],link[rel="shortcut icon"]').forEach(function(e){var h=e.href||'';if(!h||h.indexOf('.svg')>=0||(e.type||'').indexOf('svg')>=0)return;var s=parseInt((e.getAttribute('sizes')||'').split('x')[0])||16;if((e.rel||'').indexOf('apple')>=0)s=Math.max(s,120);if(s>bs&&s<=256){bs=s;best=h}});return best||(location.origin+'/favicon.ico')})()
+        """
+        web.evaluateJavaScript(js) { [weak self] result, _ in
+            MainActor.assumeIsolated {
+                guard let s = result as? String, let u = URL(string: s) else { return }
+                self?.tried.insert(host)
+                self?.fetch(u, host: host)
+            }
+        }
+    }
+
+    private func fetch(_ url: URL, host: String) {
+        let target = file(host)
+        session.dataTask(with: url) { [weak self] data, response, _ in
+            guard let data, (response as? HTTPURLResponse)?.statusCode ?? 200 < 400,
+                  let img = NSImage(data: data), img.size.width > 0 else { return }
+            let small = WSIcons.resize(img, to: 32)
+            if let tiff = small.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
+               let png = rep.representation(using: .png, properties: [:]) {
+                try? png.write(to: target, options: .atomic)
+            }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self?.images[host] = small }
+            }
+        }.resume()
+    }
+
+    nonisolated static func resize(_ img: NSImage, to side: CGFloat) -> NSImage {
+        let out = NSImage(size: NSSize(width: side, height: side))
+        out.lockFocus()
+        NSGraphicsContext.current?.imageInterpolation = .high
+        img.draw(in: NSRect(x: 0, y: 0, width: side, height: side), from: .zero, operation: .sourceOver, fraction: 1)
+        out.unlockFocus()
+        return out
+    }
+}
+
+/// L'icona di un sito, oppure la sua iniziale finché l'icona non arriva.
+struct WSFavicon: View {
+    let host: String
+    var size: CGFloat = 16
+    var highlighted = false
+    @ObservedObject var icons = WSIcons.shared
+
+    var body: some View {
+        Group {
+            if let img = icons.image(host) {
+                Image(nsImage: img).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+                    .frame(width: size, height: size)
+                    .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
+            } else {
+                ZStack {
+                    RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
+                        .fill(Palette.ink.opacity(highlighted ? 0.9 : 0.14))
+                    Text(String(host.first ?? "•").uppercased())
+                        .font(.system(size: size * 0.58, weight: .bold, design: .rounded))
+                        .foregroundStyle(highlighted ? Palette.paper : Palette.ink.opacity(0.75))
+                }
+                .frame(width: size, height: size)
+            }
+        }
+        .onAppear { icons.ensure(host) }
+        .onChange(of: host) { _, h in icons.ensure(h) }
+    }
 }
 
 // MARK: - Finestra
@@ -322,41 +503,44 @@ extension WSDrop {
 @MainActor
 final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     let model = WorkspacesModel()
-    private var window: NSWindow?
-    private var root: WSRootView?
+    var window: NSWindow?
+    var root: WSRootView?
     private var startPage: NSView?
     private var keyMonitor: Any?
     private var scrollMonitor: Any?
     private var sleepTimer: Timer?
     private var discardTask: Task<Void, Never>?
     private var swipeActive = false
-    private var loaded = false
-    private var stores: [WKWebsiteDataStore] = []
+    private(set) var loaded = false
+    private var stores: [UUID: WKWebsiteDataStore] = [:]
+    #if WORKSPACESPRO
+    let pro = WSPro()
+    #endif
 
     static let sidebarWidth: CGFloat = 250
 
     var isOpen: Bool { window?.isVisible == true || window?.isMiniaturized == true }
 
-    // Ogni spazio ha il suo "profilo": cookie e accessi separati.
-    private func store(_ space: Int) -> WKWebsiteDataStore {
-        if stores.isEmpty {
-            var list: [WKWebsiteDataStore] = [.default()]
-            if let id = UUID(uuidString: "5E97E000-5EC2-4E70-8000-000000000002") {
-                list.append(WKWebsiteDataStore(forIdentifier: id))
-            } else {
-                list.append(.default())
-            }
-            stores = list
-        }
-        return stores[space]
+    /// Gli spazi con "accessi separati" hanno il loro profilo: cookie e accessi solo loro.
+    func store(_ space: Int) -> WKWebsiteDataStore {
+        guard model.spaces.indices.contains(space), model.spaces[space].separateData else { return .default() }
+        let id = model.spaces[space].id
+        if let s = stores[id] { return s }
+        let s = WKWebsiteDataStore(forIdentifier: id)
+        stores[id] = s
+        return s
     }
 
-    func show() {
-        discardTask?.cancel()
+    func ensureLoaded() {
         if !loaded {
             model.load()
             loaded = true
         }
+    }
+
+    func show() {
+        discardTask?.cancel()
+        ensureLoaded()
         if window == nil { build() }
         guard let w = window else { return }
         // Mentre Workspaces è aperta Septem compare nel Dock e in ⌘Tab, così la ritrovi come un browser.
@@ -375,8 +559,8 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
                          backing: .buffered, defer: false)
         w.titlebarAppearsTransparent = true
         w.titleVisibility = .hidden
-        w.backgroundColor = .black
-        w.appearance = NSAppearance(named: .darkAqua)
+        w.backgroundColor = Palette.paperNS
+        w.appearance = NSAppearance(named: Palette.paperIsDark ? .darkAqua : .aqua)
         w.isReleasedWhenClosed = false
         w.minSize = NSSize(width: 640, height: 420)
         w.setFrameAutosaveName("SeptemWorkspaces")
@@ -397,7 +581,8 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
             pin: { [weak self] t in self?.togglePin(t) },
             newFolder: { [weak self] in self?.model.newFolder() },
             deleteFolder: { [weak self] f in self?.model.deleteFolder(f) },
-            clearToday: { [weak self] in self?.clearToday() }))
+            clearToday: { [weak self] in self?.clearToday() },
+            command: { [weak self] cmd in self?.perform(cmd) }))
         let host = NSHostingView(rootView: sidebar)
         host.sizingOptions = []
         let r = WSRootView(sidebar: host)
@@ -405,6 +590,7 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
         root = r
         if w.frame.origin == .zero { w.center() }
         window = w
+        w.acceptsMouseMovedEvents = true
 
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
             let used: Bool = MainActor.assumeIsolated { self?.handleKey(e) ?? false }
@@ -414,11 +600,23 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
             let used: Bool = MainActor.assumeIsolated { self?.handleScroll(e) ?? false }
             return used ? nil : e
         }
+        #if WORKSPACESPRO
+        setupPro()
+        #endif
+        NotificationCenter.default.addObserver(forName: Palette.changed, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.window?.backgroundColor = Palette.paperNS
+                self?.window?.appearance = NSAppearance(named: Palette.paperIsDark ? .darkAqua : .aqua)
+                self?.root?.recolor()
+                self?.startPage = nil
+                self?.render()
+            }
+        }
     }
 
     // MARK: Contenuto a destra
 
-    private func render() {
+    func render() {
         guard let root else { return }
         let space = model.current
         if model.selected[space] == nil, let first = model.tabs[space].first { model.selected[space] = first.id }
@@ -427,40 +625,52 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
         tab?.lastShown = Date()
         model.address = tab.map { $0.url } ?? ""
 
-        let view: NSView
-        if let tab, !tab.url.isEmpty || tab.webView != nil {
-            if tab.webView == nil {
-                let web = makeWebView(space: space)
-                tab.attach(web)
-                if let u = URL(string: tab.url) { web.load(URLRequest(url: u)) }
+        var views: [NSView] = []
+        #if WORKSPACESPRO
+        views = splitViews()
+        #endif
+        if views.isEmpty {
+            if let tab, !tab.url.isEmpty || tab.webView != nil {
+                views = [webView(for: tab, space: space)]
+            } else {
+                if startPage == nil {
+                    startPage = NSHostingView(rootView: WSStartPage(open: { [weak self] u in self?.go(u) }))
+                }
+                views = [startPage!]
             }
-            view = tab.webView!
-        } else {
-            if startPage == nil {
-                startPage = NSHostingView(rootView: WSStartPage(open: { [weak self] u in self?.go(u) }))
-            }
-            view = startPage!
         }
-        root.show(view)
+        root.show(views)
         root.sidebarHidden = model.sidebarHidden
-        // Nello spazio segreto il titolo non rivela niente (Mission Control, menu Finestra…).
-        window?.title = space == 1 ? "Septem" : (tab?.displayTitle ?? "Workspaces")
+        // Negli spazi con accessi separati il titolo non rivela niente (Mission Control, menu Finestra…).
+        window?.title = model.space.separateData ? "Septem" : (tab?.displayTitle ?? "Workspaces")
         model.save()
     }
 
-    private func makeWebView(space: Int, configuration: WKWebViewConfiguration? = nil) -> WKWebView {
+    /// La pagina di una scheda (la crea se dorme).
+    func webView(for tab: WSTab, space: Int) -> WKWebView {
+        if let w = tab.webView { return w }
+        let web = makeWebView(space: model.isFavorite(tab) ? 0 : space)
+        tab.attach(web)
+        if let u = URL(string: tab.url) { web.load(URLRequest(url: u)) }
+        return web
+    }
+
+    func makeWebView(space: Int, configuration: WKWebViewConfiguration? = nil) -> WKWebView {
         let config = configuration ?? WKWebViewConfiguration()
         if configuration == nil {
             config.websiteDataStore = store(space)
             config.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15" // i siti la trattano come Safari
             config.preferences.isElementFullscreenEnabled = true
+            #if WORKSPACESPRO
+            configurePro(config)
+            #endif
         }
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self
         web.uiDelegate = self
         web.allowsBackForwardNavigationGestures = true
         web.allowsMagnification = true
-        web.underPageBackgroundColor = .black
+        web.underPageBackgroundColor = Palette.paperNS
         return web
     }
 
@@ -481,7 +691,10 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
 
     func close(_ t: WSTab) {
         let s = model.current
-        // Scheda salvata: si "chiude" ma resta nella barra, pronta all'indirizzo salvato.
+        #if WORKSPACESPRO
+        rememberClosed(t)
+        #endif
+        // Scheda salvata o preferita: si "chiude" ma resta nella barra, pronta all'indirizzo salvato.
         if let home = t.pinnedURL {
             t.sleep()
             t.url = home
@@ -492,6 +705,7 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
         guard let i = model.tabs[s].firstIndex(where: { $0.id == t.id }) else { return }
         t.sleep()
         model.tabs[s].remove(at: i)
+        model.split[s].removeAll { $0 == t.id }
         if model.selected[s] == t.id {
             let next = model.tabs[s].indices.contains(i) ? model.tabs[s][i] : model.tabs[s].last
             model.selected[s] = next?.id
@@ -503,6 +717,7 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
     func remove(_ t: WSTab) {
         t.sleep()
         model.detach(t.id, in: model.current)
+        model.split[model.current].removeAll { $0 == t.id }
         if model.selected[model.current] == t.id { model.selected[model.current] = model.tabs[model.current].last?.id }
         model.changed()
         render()
@@ -517,7 +732,12 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
     func clearToday() {
         let s = model.current
         let wasTemp = model.tabs[s].contains { $0.id == model.selected[s] }
+        #if WORKSPACESPRO
+        model.tabs[s].forEach { archive($0, space: s) }
+        #endif
         model.tabs[s].forEach { $0.sleep() }
+        let ids = Set(model.tabs[s].map(\.id))
+        model.split[s].removeAll { ids.contains($0) }
         model.tabs[s] = []
         if wasTemp { model.selected[s] = nil }
         render()
@@ -559,13 +779,13 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
         return c?.url
     }
 
-    private func reload() {
+    func reload() {
         guard let w = model.currentTab?.webView else { return }
         if w.isLoading { w.stopLoading() } else { w.reload() }
     }
 
     func switchSpace(to i: Int) {
-        guard i != model.current, (0...1).contains(i) else {
+        guard i != model.current, (0..<model.count).contains(i) else {
             withAnimation(Theme.spring) { model.drag = 0 }
             return
         }
@@ -580,26 +800,44 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
         if model.currentTab == nil { model.focusAddress += 1 }
     }
 
-    private func cycleTab(_ d: Int) {
+    func cycleTab(_ d: Int) {
         let list = model.allTabs(model.current)
         guard !list.isEmpty else { return }
         let i = list.firstIndex { $0.id == model.selected[model.current] } ?? 0
         select(list[(i + d + list.count) % list.count])
     }
 
+    func toggleSidebar() {
+        withAnimation(Theme.spring) { model.sidebarHidden.toggle() }
+        root?.sidebarHidden = model.sidebarHidden
+    }
+
+    /// Comandi dalla barra laterale (il modulo Pro ne aggiunge altri).
+    func perform(_ cmd: String) {
+        switch cmd {
+        case "newTab": newTab()
+        case "newFolder": model.newFolder()
+        case "toggleSidebar": toggleSidebar()
+        default:
+            #if WORKSPACESPRO
+            performPro(cmd)
+            #endif
+        }
+    }
+
     // MARK: Tastiera (solo quando la finestra è in primo piano)
 
     private func handleKey(_ e: NSEvent) -> Bool {
         guard let window, e.window === window else { return false }
+        #if WORKSPACESPRO
+        if handleProKey(e) { return true }
+        #endif
         let mods = e.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let key = e.charactersIgnoringModifiers?.lowercased() ?? ""
         if mods == .control {
-            switch e.keyCode {
-            case 18: switchSpace(to: 0); return true      // Ctrl+1
-            case 19: switchSpace(to: 1); return true      // Ctrl+2
-            case 48: cycleTab(1); return true              // Ctrl+Tab
-            default: break
-            }
+            // Ctrl+1…9 → spazio
+            if let n = Int(key), n >= 1, n <= 9 { switchSpace(to: n - 1); return true }
+            if e.keyCode == 48 { cycleTab(1); return true }              // Ctrl+Tab
         }
         if mods == [.control, .shift], e.keyCode == 48 { cycleTab(-1); return true }
         if mods == [.command, .option] {
@@ -622,10 +860,7 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
         case "r": reload(); return true
         case "[": model.currentTab?.webView?.goBack(); return true
         case "]": model.currentTab?.webView?.goForward(); return true
-        case "s":
-            withAnimation(Theme.spring) { model.sidebarHidden.toggle() }
-            root?.sidebarHidden = model.sidebarHidden
-            return true
+        case "s": toggleSidebar(); return true
         case "+", "=": model.currentTab?.webView?.magnification += 0.1; return true
         case "-":
             if let w = model.currentTab?.webView { w.magnification = max(0.5, w.magnification - 0.1) }
@@ -649,7 +884,7 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
         case .began, .changed:
             var d = model.drag + e.scrollingDeltaX
             // resistenza ai bordi: non si va oltre il primo o l'ultimo spazio
-            if (model.current == 0 && d > 0) || (model.current == 1 && d < 0) { d = model.drag + e.scrollingDeltaX * 0.25 }
+            if (model.current == 0 && d > 0) || (model.current == model.count - 1 && d < 0) { d = model.drag + e.scrollingDeltaX * 0.25 }
             model.drag = max(-Self.sidebarWidth, min(Self.sidebarWidth, d))
         case .ended, .cancelled:
             swipeActive = false
@@ -674,15 +909,17 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
         sleepTimer = t
     }
 
-    /// Le schede che non guardi da 30 minuti si addormentano (escluse quelle visibili).
+    /// Le schede che non guardi da 30 minuti si addormentano (escluse quelle visibili e quelle che suonano).
     private func sleepOldTabs() {
         let limit = Date().addingTimeInterval(-30 * 60)
-        for s in 0..<2 {
-            for t in model.allTabs(s) where t.webView != nil && t.lastShown < limit {
-                if s == model.current && t.id == model.selected[s] { continue }
-                t.sleep()
-            }
+        let visible = Set(model.split[model.current] + [model.selected[model.current]].compactMap { $0 })
+        for t in model.everyTab where t.webView != nil && t.lastShown < limit && !t.playing {
+            if visible.contains(t.id) { continue }
+            t.sleep()
         }
+        #if WORKSPACESPRO
+        archiveOldTabs()
+        #endif
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
@@ -695,7 +932,7 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
         discardTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 15 * 60 * 1_000_000_000)
             guard let self, !Task.isCancelled, self.window?.isVisible == false else { return }
-            self.model.everyTab.forEach { $0.sleep() }
+            self.model.everyTab.filter { !$0.playing }.forEach { $0.sleep() }
         }
         return false
     }
@@ -706,12 +943,12 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
 
     // MARK: WebKit
 
-    private func tab(for web: WKWebView) -> WSTab? {
+    func tab(for web: WKWebView) -> WSTab? {
         model.everyTab.first { $0.webView === web }
     }
 
-    private func space(of web: WKWebView) -> Int {
-        (0..<2).first { s in model.allTabs(s).contains { $0.webView === web } } ?? model.current
+    func space(of web: WKWebView) -> Int {
+        (0..<model.count).first { s in (model.pinnedTabs(s) + model.tabs[s]).contains { $0.webView === web } } ?? model.current
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
@@ -725,6 +962,12 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
                 model.tabs[s].append(t)
                 return decisionHandler(.cancel)
             }
+            #if WORKSPACESPRO
+            if shouldPeek(action, in: webView) {
+                peek(url)
+                return decisionHandler(.cancel)
+            }
+            #endif
             return decisionHandler(action.shouldPerformDownload ? .download : .allow)
         }
         NSWorkspace.shared.open(url) // mailto:, zoommtg:, app esterne
@@ -787,6 +1030,10 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        WSIcons.shared.learn(from: webView)
+        #if WORKSPACESPRO
+        didFinishPro(webView)
+        #endif
         model.save()
     }
 
@@ -823,45 +1070,103 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
     }
 }
 
-// MARK: - Layout: barra laterale + pagina
+// MARK: - Layout: barra laterale + pagina (o più pagine affiancate)
 
 final class WSRootView: NSView {
     private let sidebar: NSView
     private let content = NSView()
-    private weak var shown: NSView?
+    private var shown: [NSView] = []
+    private var dividers: [NSView] = []
+    private(set) var overlay: NSView?
+    /// Barra nascosta che ricompare quando il mouse va sul bordo sinistro (Workspaces Pro).
+    var peeking = false { didSet { if peeking != oldValue { needsLayout = true } } }
     var sidebarHidden = false { didSet { needsLayout = true } }
 
     init(sidebar: NSView) {
         self.sidebar = sidebar
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.backgroundColor = NSColor.black.cgColor
         content.wantsLayer = true
-        content.layer?.cornerRadius = 10
         content.layer?.masksToBounds = true
-        content.layer?.backgroundColor = NSColor(white: 0.08, alpha: 1).cgColor
-        addSubview(sidebar)
         addSubview(content)
+        addSubview(sidebar)
+        recolor()
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(_ v: NSView) {
-        guard v !== shown else { return }
-        shown?.removeFromSuperview()
-        v.frame = content.bounds
-        v.autoresizingMask = [.width, .height]
-        content.addSubview(v)
-        shown = v
+    func recolor() {
+        layer?.backgroundColor = Palette.paperNS.cgColor
+        content.layer?.backgroundColor = Palette.paperNS.blended(withFraction: 0.06, of: Palette.inkNS)?.cgColor
+        sidebar.layer?.backgroundColor = nil
+    }
+
+    /// Mostra una pagina, o fino a quattro affiancate (schermo diviso).
+    func show(_ views: [NSView]) {
+        if views.count == shown.count, zip(views, shown).allSatisfy({ $0 === $1 }) { return }
+        for v in shown where !views.contains(where: { $0 === v }) { v.removeFromSuperview() }
+        dividers.forEach { $0.removeFromSuperview() }
+        dividers = []
+        for v in views where v.superview !== content {
+            v.wantsLayer = true
+            content.addSubview(v)
+        }
+        shown = views
+        for _ in 1..<max(1, views.count) {
+            let d = NSView()
+            d.wantsLayer = true
+            d.layer?.backgroundColor = Palette.paperNS.cgColor
+            content.addSubview(d)
+            dividers.append(d)
+        }
+        needsLayout = true
+    }
+
+    /// Un pannello sopra la pagina (barra comandi, anteprima di un link…).
+    func setOverlay(_ v: NSView?) {
+        overlay?.removeFromSuperview()
+        overlay = v
+        if let v {
+            v.frame = bounds
+            v.autoresizingMask = [.width, .height]
+            addSubview(v)
+        }
     }
 
     override func layout() {
         super.layout()
-        let w = sidebarHidden ? 0 : WorkspacesWindowController.sidebarWidth
-        sidebar.isHidden = sidebarHidden
-        sidebar.frame = NSRect(x: 0, y: 0, width: WorkspacesWindowController.sidebarWidth, height: bounds.height)
+        let width = WorkspacesWindowController.sidebarWidth
+        let showSidebar = !sidebarHidden || peeking
+        let w = sidebarHidden ? 0 : width
+        sidebar.isHidden = !showSidebar
+        sidebar.frame = NSRect(x: 0, y: 0, width: width, height: bounds.height)
+        if peeking && sidebarHidden {
+            sidebar.wantsLayer = true
+            sidebar.layer?.backgroundColor = Palette.paperNS.withAlphaComponent(0.97).cgColor
+            sidebar.layer?.shadowOpacity = 0.4
+            sidebar.layer?.shadowRadius = 18
+        } else {
+            sidebar.layer?.backgroundColor = nil
+            sidebar.layer?.shadowOpacity = 0
+        }
         let inset: CGFloat = sidebarHidden ? 0 : 8
         content.frame = NSRect(x: w, y: inset, width: bounds.width - w - inset, height: bounds.height - inset * 2)
         content.layer?.cornerRadius = sidebarHidden ? 0 : 10
+        // pagine affiancate con 6 punti tra una e l'altra
+        let n = CGFloat(max(1, shown.count))
+        let gap: CGFloat = shown.count > 1 ? 6 : 0
+        let each = (content.bounds.width - gap * (n - 1)) / n
+        for (i, v) in shown.enumerated() {
+            v.frame = NSRect(x: CGFloat(i) * (each + gap), y: 0, width: each, height: content.bounds.height)
+            v.autoresizingMask = shown.count == 1 ? [.width, .height] : []
+            v.layer?.cornerRadius = shown.count > 1 ? 8 : 0
+            v.layer?.masksToBounds = shown.count > 1
+        }
+        for (i, d) in dividers.enumerated() {
+            d.frame = NSRect(x: CGFloat(i + 1) * (each + gap) - gap, y: 0, width: gap, height: content.bounds.height)
+        }
+        overlay?.frame = bounds
+        // la barra sta sopra la pagina, l'overlay sopra tutto
+        if let o = overlay, subviews.last !== o { addSubview(o, positioned: .above, relativeTo: nil) }
     }
 }
 
@@ -880,6 +1185,8 @@ struct WSActions {
     var newFolder: () -> Void
     var deleteFolder: (WSFolder) -> Void
     var clearToday: () -> Void
+    /// Comandi per nome (il modulo Pro: "newSpace", "favorite:<id>", "split:<id>"…)
+    var command: (String) -> Void
 }
 
 // MARK: - Barra laterale
@@ -887,15 +1194,19 @@ struct WSActions {
 struct WSSidebar: View {
     @ObservedObject var model: WorkspacesModel
     var actions: WSActions
+    @ObservedObject var palette = PaletteWatcher.shared
     private let focus = FocusState<Bool>()
 
     var body: some View {
         VStack(spacing: 10) {
             toolbar.padding(.top, 10)
             addressBar
+            #if WORKSPACESPRO
+            WSFavoritesGrid(model: model, actions: actions)
+            #endif
             GeometryReader { g in
                 HStack(spacing: 0) {
-                    ForEach(0..<2, id: \.self) { s in
+                    ForEach(0..<model.count, id: \.self) { s in
                         WSTabList(model: model, space: s, actions: actions).frame(width: g.size.width)
                     }
                 }
@@ -903,25 +1214,34 @@ struct WSSidebar: View {
                 .frame(width: g.size.width, alignment: .leading)
                 .clipped()
             }
+            #if WORKSPACESPRO
+            WSMiniPlayer(model: model, actions: actions)
+            #endif
             switcher.padding(.bottom, 12)
         }
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(spaceTint)
-        .environment(\.colorScheme, .dark)
+        .foregroundStyle(Palette.ink)
+        .environment(\.colorScheme, Palette.scheme)
         .onChange(of: model.focusAddress) { _, _ in focus.wrappedValue = true }
+        .id(palette.version)
     }
 
     /// Ogni spazio ha la sua tinta: così sai sempre dove sei.
     private var spaceTint: some View {
-        let progress = min(1, max(0, (CGFloat(model.current) - model.drag / WorkspacesWindowController.sidebarWidth)))
-        return LinearGradient(colors: [Color(white: 0.06 + 0.05 * progress), Color(white: 0.02)], startPoint: .top, endPoint: .bottom)
+        let tint = model.space.colorHex.map { Color(hex: $0) } ?? Palette.ink
+        let strength: Double = model.space.colorHex == nil ? (model.space.separateData ? 0.09 : 0.04) : 0.22
+        return LinearGradient(colors: [tint.opacity(strength), Palette.ink.opacity(0.01)], startPoint: .top, endPoint: .bottom)
+            .background(Palette.paper)
+            .animation(Theme.spring, value: model.current)
     }
 
     private var toolbar: some View {
         HStack(spacing: 14) {
             Spacer().frame(width: 62) // semafori della finestra
             Spacer()
+            navButton("sidebar.left", enabled: true) { actions.command("toggleSidebar") }
             navButton("chevron.left", enabled: model.currentTab?.canBack ?? false, action: actions.back)
             navButton("chevron.right", enabled: model.currentTab?.canForward ?? false, action: actions.forward)
             navButton(model.currentTab?.loading == true ? "xmark" : "arrow.clockwise", enabled: model.currentTab != nil, action: actions.reload)
@@ -932,7 +1252,7 @@ struct WSSidebar: View {
     private func navButton(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white.opacity(enabled ? 0.8 : 0.25))
+                .foregroundStyle(Palette.ink.opacity(enabled ? 0.8 : 0.25))
                 .frame(width: 20, height: 20).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -943,8 +1263,12 @@ struct WSSidebar: View {
         let binding = Binding(get: { model.address }, set: { model.address = $0 })
         return ZStack(alignment: .bottomLeading) {
             HStack(spacing: 7) {
-                Image(systemName: model.current == 1 ? "eye.slash" : "magnifyingglass")
-                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.4))
+                if let t = model.currentTab, !t.host.isEmpty {
+                    WSFavicon(host: t.host, size: 13)
+                } else {
+                    Image(systemName: model.space.separateData ? "eye.slash" : "magnifyingglass")
+                        .font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.ink.opacity(0.4))
+                }
                 TextField("Cerca o scrivi un indirizzo", text: binding)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12))
@@ -952,9 +1276,9 @@ struct WSSidebar: View {
                     .onSubmit { actions.go(model.address) }
             }
             .padding(.horizontal, 10).frame(height: 30)
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(0.08)))
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Palette.ink.opacity(0.08)))
             if let t = model.currentTab, t.loading {
-                Capsule().fill(Color.white.opacity(0.85))
+                Capsule().fill(Palette.ink.opacity(0.85))
                     .frame(width: max(6, (WorkspacesWindowController.sidebarWidth - 20) * t.progress), height: 2)
                     .animation(.easeOut(duration: 0.25), value: t.progress)
             }
@@ -962,33 +1286,51 @@ struct WSSidebar: View {
     }
 
     private var switcher: some View {
-        HStack(spacing: 10) {
-            ForEach(0..<2, id: \.self) { i in
+        HStack(spacing: 8) {
+            ForEach(0..<model.count, id: \.self) { i in
+                let sp = model.spaces[i]
+                let on = model.current == i
+                let tint = sp.colorHex.map { Color(hex: $0) } ?? Palette.ink
                 Button { actions.space(i) } label: {
                     ZStack {
-                        Circle().fill(Color.white.opacity(model.current == i ? 0.95 : 0.0))
-                        Circle().stroke(Color.white.opacity(model.current == i ? 0 : 0.35), lineWidth: 1)
-                        Text("\(i + 1)").font(.system(size: 10, weight: .bold, design: .rounded))
-                            .foregroundStyle(model.current == i ? Color.black : Color.white.opacity(0.5))
+                        Circle().fill(tint.opacity(on ? 0.95 : 0.0))
+                        Circle().stroke(tint.opacity(on ? 0 : 0.35), lineWidth: 1)
+                        Image(systemName: sp.symbol).font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(on ? Palette.paper : Palette.ink.opacity(0.55))
                     }
-                    .frame(width: 20, height: 20)
+                    .frame(width: 22, height: 22)
                 }
                 .buttonStyle(.plain)
-                .help(i == 0 ? "Spazio 1 · Ctrl+1" : "Spazio 2 · Ctrl+2")
+                .help("\(sp.name) · Ctrl+\(i + 1)")
+                .contextMenu {
+                    #if WORKSPACESPRO
+                    Button("Modifica spazio…") { actions.command("editSpace:\(i)") }
+                    if model.count > 1 { Button("Elimina spazio") { actions.command("deleteSpace:\(i)") } }
+                    #endif
+                }
             }
-            Spacer()
-            Text(model.current == 0 ? "Principale" : "Segreto")
-                .font(.system(size: 10, weight: .semibold)).foregroundStyle(.white.opacity(0.35))
+            Spacer(minLength: 4)
+            Text(model.space.name)
+                .font(.system(size: 10, weight: .semibold)).foregroundStyle(Palette.ink.opacity(0.4))
+                .lineLimit(1)
             Menu {
                 Button("Nuova scheda  ⌘T", action: actions.newTab)
                 Button("Nuova cartella  ⇧⌘N", action: actions.newFolder)
+                #if WORKSPACESPRO
+                Divider()
+                Button("Nuovo spazio…") { actions.command("newSpace") }
+                Button("Barra comandi  ⌘K") { actions.command("commandBar") }
+                Button("Archivio") { actions.command("archive") }
+                Button("Ritocca questo sito…") { actions.command("boost") }
+                Button("Finestrina veloce  ⌥⌘N") { actions.command("little") }
+                #endif
             } label: {
-                Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
+                Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.ink.opacity(0.7))
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("Nuova scheda o cartella")
+            .help("Nuovo")
         }
         .animation(Theme.snappy, value: model.current)
     }
@@ -1013,7 +1355,7 @@ struct WSTabList: View {
                         Text("Nuova scheda").font(.system(size: 12))
                         Spacer()
                     }
-                    .foregroundStyle(.white.opacity(0.45))
+                    .foregroundStyle(Palette.ink.opacity(0.45))
                     .padding(.horizontal, 8).frame(height: 30)
                     .contentShape(Rectangle())
                 }
@@ -1046,13 +1388,13 @@ struct WSTabList: View {
 
     private var todayHeader: some View {
         HStack(spacing: 8) {
-            Rectangle().fill(Color.white.opacity(0.12)).frame(height: 1)
-            Text("OGGI").font(.system(size: 9, weight: .heavy)).tracking(1).foregroundStyle(.white.opacity(0.35))
+            Rectangle().fill(Palette.ink.opacity(0.12)).frame(height: 1)
+            Text("OGGI").font(.system(size: 9, weight: .heavy)).tracking(1).foregroundStyle(Palette.ink.opacity(0.35))
                 .fixedSize()
-            Rectangle().fill(Color.white.opacity(0.12)).frame(height: 1)
+            Rectangle().fill(Palette.ink.opacity(0.12)).frame(height: 1)
             if !model.tabs[space].isEmpty {
                 Button(action: actions.clearToday) {
-                    Text("Pulisci").font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.4))
+                    Text("Pulisci").font(.system(size: 10, weight: .medium)).foregroundStyle(Palette.ink.opacity(0.4))
                 }
                 .buttonStyle(.plain)
                 .help("Chiude tutte le schede temporanee")
@@ -1080,12 +1422,12 @@ struct WSDropZone: View {
         ZStack {
             if let label {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Color.white.opacity(over ? 0.6 : 0.18), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(over ? 0.08 : 0)))
-                Text(label).font(.system(size: 11)).foregroundStyle(.white.opacity(over ? 0.8 : 0.35))
+                    .strokeBorder(Palette.ink.opacity(over ? 0.6 : 0.18), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.ink.opacity(over ? 0.08 : 0)))
+                Text(label).font(.system(size: 11)).foregroundStyle(Palette.ink.opacity(over ? 0.8 : 0.35))
                     .multilineTextAlignment(.center).padding(.horizontal, 10)
             } else if over {
-                VStack { Capsule().fill(Color.white.opacity(0.8)).frame(height: 2); Spacer() }
+                VStack { Capsule().fill(Palette.ink.opacity(0.8)).frame(height: 2); Spacer() }
             }
         }
         .frame(maxWidth: .infinity)
@@ -1111,7 +1453,7 @@ struct WSFolderRow: View {
         VStack(spacing: 2) {
             HStack(spacing: 8) {
                 Image(systemName: folder.open ? "folder.fill" : "folder")
-                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
+                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.ink.opacity(0.7))
                     .frame(width: 18)
                 if model.renaming == folder.id {
                     TextField("Nome cartella", text: Binding(get: { folder.name }, set: { folder.name = $0 }))
@@ -1120,19 +1462,19 @@ struct WSFolderRow: View {
                         .onSubmit { model.renaming = nil }
                         .onAppear { DispatchQueue.main.async { focus.wrappedValue = true } }
                 } else {
-                    Text(folder.name).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+                    Text(folder.name).font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.ink.opacity(0.85)).lineLimit(1)
                 }
                 Spacer(minLength: 4)
                 if !folder.open && !folder.tabs.isEmpty {
                     Text("\(folder.tabs.count)").font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.35))
+                        .foregroundStyle(Palette.ink.opacity(0.35))
                 }
-                Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(.white.opacity(0.3))
+                Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(Palette.ink.opacity(0.3))
                     .rotationEffect(.degrees(folder.open ? 90 : 0))
             }
             .padding(.horizontal, 8)
             .frame(height: 30)
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(over ? 0.12 : 0)))
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Palette.ink.opacity(over ? 0.12 : 0)))
             .contentShape(Rectangle())
             .onTapGesture { withAnimation(Theme.snappy) { folder.open.toggle() } }
             .draggable(folder.id.uuidString)
@@ -1157,7 +1499,7 @@ struct WSFolderRow: View {
                         .padding(.leading, 14)
                 }
                 if folder.tabs.isEmpty {
-                    Text("Trascina qui le schede").font(.system(size: 11)).foregroundStyle(.white.opacity(0.3))
+                    Text("Trascina qui le schede").font(.system(size: 11)).foregroundStyle(Palette.ink.opacity(0.3))
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 40).frame(height: 24)
                 }
             }
@@ -1179,17 +1521,16 @@ struct WSTabRow: View {
     private let focus = FocusState<Bool>()
     private var selected: Bool { model.selected[space] == tab.id }
     private var pinned: Bool { tab.pinnedURL != nil }
+    private var inSplit: Bool { model.split[space].contains(tab.id) }
 
     var body: some View {
         HStack(spacing: 8) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.white.opacity(selected ? 0.9 : 0.14))
-                Text(String(tab.host.first ?? "•").uppercased())
-                    .font(.system(size: 10, weight: .bold, design: .rounded))
-                    .foregroundStyle(selected ? Color.black : Color.white.opacity(0.75))
-            }
-            .frame(width: 18, height: 18)
-            .opacity(tab.webView == nil && !tab.url.isEmpty ? 0.5 : 1)   // scheda addormentata
+            WSFavicon(host: tab.host, size: 16, highlighted: selected)
+                .opacity(tab.webView == nil && !tab.url.isEmpty ? 0.5 : 1)   // scheda addormentata
+                .onTapGesture {
+                    // icona di una scheda salvata portata altrove → torna all'indirizzo salvato
+                    if tab.wandered, let home = tab.pinnedURL { actions.select(tab); actions.go(home) } else { actions.select(tab) }
+                }
             if model.renaming == tab.id {
                 TextField(tab.title.isEmpty ? "Nome" : tab.title,
                           text: Binding(get: { tab.customName ?? tab.displayTitle },
@@ -1204,15 +1545,22 @@ struct WSTabRow: View {
                     .onAppear { DispatchQueue.main.async { focus.wrappedValue = true } }
             } else {
                 Text(tab.displayTitle).font(.system(size: 12, weight: selected ? .medium : .regular))
-                    .foregroundStyle(.white.opacity(selected ? 1 : (pinned && tab.webView == nil ? 0.55 : 0.7))).lineLimit(1)
+                    .foregroundStyle(Palette.ink.opacity(selected ? 1 : (pinned && tab.webView == nil ? 0.55 : 0.7))).lineLimit(1)
             }
             Spacer(minLength: 4)
+            if tab.playing {
+                Image(systemName: "speaker.wave.2.fill").font(.system(size: 9)).foregroundStyle(Palette.ink.opacity(0.5))
+            }
+            if tab.wandered && (hover || selected) {
+                Text("/").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(Palette.ink.opacity(0.35))
+                    .help("Hai lasciato l'indirizzo salvato: clic sull'icona per tornarci")
+            }
             if tab.loading {
                 ProgressView().controlSize(.mini).scaleEffect(0.7)
             }
             if hover || selected {
                 Button { actions.close(tab) } label: {
-                    Image(systemName: pinned ? "minus" : "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white.opacity(0.5))
+                    Image(systemName: pinned ? "minus" : "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Palette.ink.opacity(0.5))
                         .frame(width: 16, height: 16).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -1222,16 +1570,20 @@ struct WSTabRow: View {
         .padding(.horizontal, 8)
         .frame(height: 32)
         .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
-            .fill(Color.white.opacity(selected ? 0.13 : (hover ? 0.06 : 0))))
+            .fill(Palette.ink.opacity(selected ? 0.13 : (hover ? 0.06 : 0))))
+        .overlay(alignment: .leading) {
+            if inSplit { Capsule().fill(Palette.ink.opacity(0.6)).frame(width: 2, height: 16).offset(x: -3) }
+        }
         .overlay(alignment: .top) {
-            if over { Capsule().fill(Color.white.opacity(0.85)).frame(height: 2).offset(y: -1) }
+            if over { Capsule().fill(Palette.ink.opacity(0.85)).frame(height: 2).offset(y: -1) }
         }
         .contentShape(Rectangle())
+        .gesture(TapGesture().modifiers(.option).onEnded { actions.command("split:\(tab.id.uuidString)") })
         .onTapGesture { actions.select(tab) }
         .onHover { hover = $0 }
         .draggable(tab.id.uuidString) {
             Text(tab.displayTitle).font(.system(size: 12)).padding(.horizontal, 10).padding(.vertical, 6)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Color(white: 0.2)))
+                .background(RoundedRectangle(cornerRadius: 8).fill(Palette.ink.opacity(0.2)))
         }
         .dropDestination(for: String.self) { items, _ in
             actions.drop(items, target); return true
@@ -1256,6 +1608,18 @@ struct WSTabRow: View {
                 }
             }
             Button("Nuova cartella  ⇧⌘N") { actions.newFolder() }
+            #if WORKSPACESPRO
+            Divider()
+            Button(model.isFavorite(tab) ? "Togli dai preferiti" : "Aggiungi ai preferiti") { actions.command("favorite:\(tab.id.uuidString)") }
+            Button(inSplit ? "Togli dallo schermo diviso" : "Affianca alla scheda attuale  ⌥clic") { actions.command("split:\(tab.id.uuidString)") }
+            if model.count > 1 {
+                Menu("Sposta nello spazio") {
+                    ForEach(0..<model.count, id: \.self) { i in
+                        if i != space { Button(model.spaces[i].name) { actions.command("moveToSpace:\(tab.id.uuidString):\(i)") } }
+                    }
+                }
+            }
+            #endif
             Divider()
             Button("Copia indirizzo") {
                 NSPasteboard.general.clearContents()
@@ -1276,22 +1640,24 @@ struct WSTabRow: View {
 struct WSStartPage: View {
     var open: (String) -> Void
 
-    private var links: [(String, String, String)] {
-        var l: [(String, String, String)] = [
-            ("Google Docs", "docs.google.com", "doc.text.fill"),
-            ("ChatGPT", "chatgpt.com", "bubble.left.fill"),
-            ("Claude", "claude.ai", "sparkles"),
-            ("Archivio", "septemib.it", "books.vertical.fill"),
-            ("Google", "google.com", "magnifyingglass"),
+    private var links: [(String, String)] {
+        var l: [(String, String)] = [
+            ("Google Docs", "docs.google.com"),
+            ("ChatGPT", "chatgpt.com"),
+            ("Claude", "claude.ai"),
+            ("Google", "google.com"),
         ]
-        #if STUDENTE
+        #if ARCHIVIO
+        l.insert(("Archivio", "septemib.it"), at: 3)
+        #endif
+        #if MANAGEBAC
         // ManageBac della tua scuola (dal link del calendario, se l'hai collegato)
         let feed = UserDefaults.standard.string(forKey: ManageBacStore.urlKey) ?? ""
         let host = URL(string: feed.replacingOccurrences(of: "webcal://", with: "https://"))?.host
-        l.insert(("ManageBac", host ?? "managebac.com", "checklist"), at: 1)
-        #else
-        l.removeAll { $0.0 == "Archivio" }
-        l.insert(("GitHub", "github.com", "chevron.left.forwardslash.chevron.right"), at: 1)
+        l.insert(("ManageBac", host ?? "managebac.com"), at: 1)
+        #endif
+        #if CLAUDE
+        l.insert(("GitHub", "github.com"), at: 1)
         #endif
         return l
     }
@@ -1303,21 +1669,29 @@ struct WSStartPage: View {
                 ForEach(links, id: \.1) { link in
                     Button { open("https://" + link.1) } label: {
                         VStack(spacing: 8) {
-                            Image(systemName: link.2).font(.system(size: 18, weight: .medium))
+                            WSFavicon(host: link.1, size: 26)
                                 .frame(width: 52, height: 52)
-                                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.08)))
-                            Text(link.0).font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
+                                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.ink.opacity(0.08)))
+                            Text(link.0).font(.system(size: 11)).foregroundStyle(Palette.ink.opacity(0.6))
                         }
                     }
                     .buttonStyle(.plain)
                 }
             }
-            Text("⌘L indirizzo · ⌘T nuova scheda · ⌘D salva in alto · ⇧⌘N cartella · Ctrl+1 / Ctrl+2 cambia spazio")
-                .font(.system(size: 11)).foregroundStyle(.white.opacity(0.3))
+            Text(Self.hints)
+                .font(.system(size: 11)).foregroundStyle(Palette.ink.opacity(0.3))
+                .multilineTextAlignment(.center)
         }
+        .foregroundStyle(Palette.ink)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(white: 0.08))
-        .environment(\.colorScheme, .dark)
+        .background(Palette.paper.opacity(0.94))
+    }
+
+    private static var hints: String {
+        #if WORKSPACESPRO
+        return "⌘K barra comandi · ⌘T nuova scheda · ⌘D salva in alto · ⌥clic affianca · Ctrl+1…9 spazi · ⌥⌘N finestrina"
+        #else
+        return "⌘L indirizzo · ⌘T nuova scheda · ⌘D salva in alto · ⇧⌘N cartella · Ctrl+1 / Ctrl+2 cambia pagina"
+        #endif
     }
 }
-#endif

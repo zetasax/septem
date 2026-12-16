@@ -624,3 +624,25 @@ extension Fmt {
         }
     }
 }
+
+// MARK: - Stato inviato da Claude con Septem MCP (se il modulo MCP c'è)
+
+struct ClaudeLive: Codable, Equatable {
+    struct Step: Codable, Equatable { var text: String; var status: String }
+    var state: String
+    var task: String
+    var step: String
+    var detail: String?
+    var steps: [Step]?
+    var files: [String]?
+    var started: Date
+    var updated: Date
+    var updates: Int
+}
+
+extension JSONEncoder {
+    static var septem: JSONEncoder { let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601; return e }
+}
+extension JSONDecoder {
+    static var septem: JSONDecoder { let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601; return d }
+}

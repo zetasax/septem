@@ -103,7 +103,7 @@ final class ScheduleModel: ObservableObject {
         timetable.entries = timetable.entries.filter { !$0.key.hasSuffix("-\(id)") }
     }
 
-    #if STUDENTE
+    #if ORARIO
     /// Adds an IB subject (e.g. "Physics HL") unless it's already there.
     func addIB(_ ib: IBSubject, level: String) {
         let name = level.isEmpty ? ib.name : "\(ib.name) \(level)"

@@ -199,8 +199,8 @@ enum SeptemMCP {
     // MARK: Scadenze
 
     private static func deadlines(days: Int) -> String {
-        #if !STUDENTE
-        return "Septem è installato senza il pacchetto Studente: niente scadenze ManageBac."
+        #if !MANAGEBAC
+        return "Septem è installato senza il modulo ManageBac: niente scadenze."
         #else
         guard let d = try? Data(contentsOf: Storage.url("managebac.json")),
               let items = try? JSONDecoder().decode([Deadline].self, from: d) else {
@@ -242,27 +242,6 @@ enum SeptemMCP {
     }
 }
 
-// MARK: - Stato inviato da Claude
-
-struct ClaudeLive: Codable, Equatable {
-    struct Step: Codable, Equatable { var text: String; var status: String }
-    var state: String
-    var task: String
-    var step: String
-    var detail: String?
-    var steps: [Step]?
-    var files: [String]?
-    var started: Date
-    var updated: Date
-    var updates: Int
-}
-
-extension JSONEncoder {
-    static var septem: JSONEncoder { let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601; return e }
-}
-extension JSONDecoder {
-    static var septem: JSONDecoder { let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601; return d }
-}
 
 // MARK: - Dentro l'app: riceve i messaggi del server MCP
 

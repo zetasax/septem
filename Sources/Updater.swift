@@ -70,15 +70,17 @@ final class Updater {
         }
     }
 
-    /// Riscarica la versione attuale con i pacchetti scelti (Impostazioni › Pacchetti).
-    func reinstall() { run() }
+    /// Riscarica la versione attuale con i moduli scelti (Impostazioni › Personalizza).
+    /// Con setup: true si riapre l'installer di Septem con la sua finestra.
+    func reinstall(setup: Bool = false) { run(setup: setup) }
 
     /// Lancia l'installazione staccata da Septem: build.sh chiude e riapre l'app alla fine.
-    private func run() {
+    private func run(setup: Bool = false) {
         let log = Storage.url("update.log").path
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/bash")
-        p.arguments = ["-c", "nohup bash -c '\(Self.installCommand)' > \"\(log)\" 2>&1 &"]
+        let command = setup ? Self.installCommand.replacingOccurrences(of: "| bash", with: "| SEPTEM_SETUP=1 bash") : Self.installCommand
+        p.arguments = ["-c", "nohup bash -c '\(command)' > \"\(log)\" 2>&1 &"]
         do { try p.run() } catch {
             let a = NSAlert(); a.messageText = "Aggiornamento non riuscito"; a.informativeText = error.localizedDescription; a.runModal()
             return

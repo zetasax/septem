@@ -21,33 +21,50 @@ echo "🔨 Compilo (${ARCH})…"
 rm -rf "${BUILD}"
 mkdir -p "${BUILD}/${APP}.app/Contents/MacOS" "${BUILD}/${APP}.app/Contents/Resources"
 
-# Pacchetti: Septem Core (Sources/) + quelli scelti in Packs/<Nome>.
-# La scelta è in ~/Library/Application Support/Septem/packs (la scrivono install.sh e Impostazioni › Pacchetti),
-# oppure SEPTEM_PACKS="studente developer". Se non c'è nessuna scelta compilo tutti i pacchetti presenti.
+# Moduli: Septem Core (Sources/) + quelli scelti. Il codice di un modulo sta in Packs/<Nome>.
+# La scelta è in ~/Library/Application Support/Septem/packs (la scrivono l'installer e Impostazioni › Personalizza),
+# oppure SEPTEM_PACKS="orario compiti claude". Si possono usare anche i preset "studente" e "developer".
+# Se non c'è nessuna scelta compilo tutto.
+ALL_MODULES="orario compiti managebac archivio workspaces workspacespro claude mcp"
 CHOICE="${HOME}/Library/Application Support/Septem/packs"
 if [ -n "${SEPTEM_PACKS:-}" ]; then
   WANT="${SEPTEM_PACKS}"
 elif [ -f "${CHOICE}" ]; then
   WANT="$(cat "${CHOICE}")"
 else
-  WANT="$(ls Packs 2>/dev/null | tr '[:upper:]' '[:lower:]' | tr '\n' ' ')"
+  WANT="tutto"
 fi
-WANT="$(echo "${WANT}" | tr ',[:upper:]' ' [:lower:]')"
+WANT=" $(echo "${WANT}" | tr ',[:upper:]' ' [:lower:]') "
+# preset → moduli, poi le dipendenze
+WANT="${WANT// studente / orario compiti managebac archivio workspaces }"
+WANT="${WANT// developer / claude mcp workspaces workspacespro }"
+WANT="${WANT// tutto / ${ALL_MODULES} }"
+WANT="${WANT// all / ${ALL_MODULES} }"
+[[ "${WANT}" == *" workspacespro "* ]] && WANT="${WANT} workspaces "
+[[ "${WANT}" == *" mcp "* ]] && WANT="${WANT} claude "
 
 FILES=(Sources/*.swift)
 FLAGS=()
 NAMES=()
-for dir in Packs/*/; do
-  [ -d "${dir}" ] || continue
-  name="$(basename "${dir}")"
-  low="$(echo "${name}" | tr '[:upper:]' '[:lower:]')"
-  if [[ " ${WANT} " == *" ${low} "* ]]; then
-    FILES+=("${dir}"*.swift)
-    FLAGS+=(-D "$(echo "${name}" | tr '[:lower:]' '[:upper:]')")
-    NAMES+=("${name}")
-  fi
+for m in ${ALL_MODULES}; do
+  [[ "${WANT}" == *" ${m} "* ]] || continue
+  FLAGS+=(-D "$(echo "${m}" | tr '[:lower:]' '[:upper:]')")
+  NAMES+=("${m}")
+  for dir in Packs/*/; do
+    [ -d "${dir}" ] || continue
+    if [ "$(basename "${dir}" | tr '[:upper:]' '[:lower:]')" = "${m}" ]; then
+      for f in "${dir}"*.swift; do [ -f "${f}" ] && FILES+=("${f}"); done
+    fi
+  done
 done
-if [ ${#NAMES[@]} -eq 0 ]; then echo "📦 Pacchetti: solo Core"; else echo "📦 Pacchetti: Core + ${NAMES[*]}"; fi
+if [ ${#NAMES[@]} -eq 0 ]; then echo "📦 Moduli: solo Core"; else echo "📦 Moduli: Core + ${NAMES[*]}"; fi
+
+# Solo controllo (scripts/check-packs.sh): compila senza produrre né installare niente.
+if [ "${SEPTEM_CHECK:-}" = "1" ]; then
+  xcrun swiftc -typecheck -swift-version 5 -target "${ARCH}-apple-macos14.0" -sdk "${SDK}" -module-name Septem \
+    ${FLAGS[@]+"${FLAGS[@]}"} "${FILES[@]}"
+  exit $?
+fi
 
 xcrun swiftc \
   -O -whole-module-optimization \

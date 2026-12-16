@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="#installazione">Installa</a> ·
-  <a href="#pacchetti">Pacchetti</a> ·
+  <a href="#moduli-e-colori">Moduli</a> ·
   <a href="#cosa-fa">Cosa fa</a> ·
   <a href="#aggiornare">Aggiorna</a> ·
   <a href="https://septemib.it">Archivio online</a>
@@ -23,7 +23,7 @@ Apri **Terminale** (⌘ Spazio → scrivi "Terminale"), incolla questa riga e pr
 curl -fsSL https://raw.githubusercontent.com/zetasax/septem/main/install.sh | bash
 ```
 
-Si apre una finestrella: scegli i **pacchetti** che vuoi (sotto spiega cosa fanno). In circa un minuto Septem si compila, si installa nella **tua** cartella Applicazioni (`~/Applications`) e si apre da solo. Niente password, niente impostazioni di sistema toccate.
+Si apre l'installer di Septem: scegli cosa vuoi e i tuoi colori (sotto spiega tutto). In circa un minuto Septem si compila, si installa nella **tua** cartella Applicazioni (`~/Applications`) e si apre da solo. Niente password, niente impostazioni di sistema toccate.
 
 > La prima volta macOS potrebbe chiederti di installare gli *strumenti di sviluppo* (servono per compilare): accetta e rilancia la riga. Se la tua scuola li blocca, chiedi all'IT.
 
@@ -36,22 +36,30 @@ Si apre una finestrella: scegli i **pacchetti** che vuoi (sotto spiega cosa fann
 
 ---
 
-## Pacchetti
+## Moduli e colori
 
-Septem non è un'app gigante con tutto dentro. C'è un **Core** sempre incluso e poi aggiungi solo i pacchetti che ti servono: il codice degli altri non finisce neanche sul tuo Mac, quindi l'app resta piccola e leggera.
+Septem non è un'app gigante con tutto dentro. C'è un **Core** sempre incluso e poi aggiungi solo le funzioni che ti servono: il codice delle altre non finisce neanche sul tuo Mac, quindi l'app resta piccola e leggera.
 
-| | Cosa c'è dentro |
-|---|---|
-| **Core** *(sempre)* | Notch con musica da qualsiasi app (Spotify, Apple Music, YouTube…), statistiche d'ascolto, musica sulla schermata di blocco, batteria, aggiornamenti |
-| 🎓 **Studente IB** | Orario e lezioni nel notch, avvisi di inizio lezione, compiti, scadenze di ManageBac, widget sulla scrivania, archivio degli appunti della scuola, Workspaces |
-| 💻 **Developer** | Claude nel notch (timer, passaggi, avvisi, zero token), Workspaces, Septem MCP |
+La prima volta si apre l'**installer di Septem**: scegli **Studente IB**, **Developer** oppure **Personalizza** (accendi le funzioni una per una). Mentre scegli ti dice quanto peserà l'app e quanta batteria userà. Poi scegli i tuoi **due colori**: valgono per finestre, pulsanti e widget (il notch resta sempre nero, così sembra parte della fotocamera).
 
-Li cambi quando vuoi da **Impostazioni › Pacchetti**: Septem si riscarica con quelli scelti e si riapre da solo. I tuoi dati restano anche se togli un pacchetto: se lo rimetti ritrovi tutto. Agli aggiornamenti la scelta resta com'è.
+| Modulo | Cosa fa | Studente IB | Developer |
+|---|---|:-:|:-:|
+| **Core** | Notch con musica da qualsiasi app, statistiche, musica sul blocco schermo, batteria, aggiornamenti | ✓ | ✓ |
+| Orario e lezioni | Lezione in corso e countdown nel notch, avvisi, widget orario | ✓ | |
+| Compiti | Lista dei compiti nel notch | ✓ | |
+| ManageBac | Scadenze automatiche, widget scadenze, prossima scadenza sul blocco | ✓ | |
+| Archivio | Appunti e foto della tua scuola su septemib.it | ✓ | |
+| Workspaces | Browser leggero con due pagine: Normale e Privata | ✓ | ✓ |
+| Workspaces Pro | Spazi, preferiti, barra comandi, schermo diviso, anteprime, ritocchi, finestrina | | ✓ |
+| Claude nel notch | Timer, passaggi e avvisi quando Claude lavora (zero token) | | ✓ |
+| Septem MCP | Claude aggiorna il notch anche quando lavora nel cloud | | ✓ |
 
-Vuoi sceglierli dal Terminale senza finestrella? Scrivili prima di `bash`:
+Cambi moduli e colori quando vuoi da **Impostazioni › Personalizza** (o riapri l'installer da lì). I tuoi dati restano anche se togli un modulo: se lo rimetti ritrovi tutto. Agli aggiornamenti la scelta resta com'è.
+
+Dal Terminale, senza finestra (preset o moduli singoli):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/zetasax/septem/main/install.sh | SEPTEM_PACKS="studente developer" bash
+curl -fsSL https://raw.githubusercontent.com/zetasax/septem/main/install.sh | SEPTEM_PACKS="orario compiti claude" bash
 ```
 
 ---
@@ -80,13 +88,26 @@ Si entra con l'email della scuola e ogni archivio lo vede solo chi studia lì. F
 <p align="center"><img src="docs/archive.png" alt="L'archivio degli appunti" width="900"></p>
 
 ### Workspaces · *Studente IB e Developer*
-Il browser di Septem, pensato per chi studia: **due mondi nella stessa finestra**. Da una parte la scuola (il documento dell'Extended Essay, ManageBac, le fonti della ricerca), dall'altra uno **spazio segreto** tutto tuo, con schede e accessi separati che non si vedono mai dall'altra parte.
+Il browser di Septem: **due pagine nella stessa finestra**. Da una parte la scuola (il documento dell'Extended Essay, ManageBac, le fonti della ricerca), dall'altra una pagina **Privata** tutta tua, con schede e accessi separati che non si vedono mai dall'altra parte.
 
-- **Ctrl+1** spazio principale, **Ctrl+2** spazio segreto, oppure scorri con **due dita** sulla barra laterale: passi da uno all'altro in un istante
-- **Trascina in alto** i siti che usi sempre (o **⌘D**), sotto restano le schede di oggi
-- **Cartelle** per materia (⇧⌘N), siti **rinominabili**, "Pulisci" per chiudere le schede del giorno
-- Nello spazio segreto il titolo della finestra non rivela niente, e i login restano separati
+- **Ctrl+1** Normale, **Ctrl+2** Privata, oppure scorri con **due dita** sulla barra laterale
+- **Trascina in alto** i siti che usi sempre (o **⌘D**), sotto restano le schede di oggi; **cartelle** per materia (⇧⌘N), siti **rinominabili**
+- Le icone vere dei siti, anche nelle schede addormentate
+- Nella pagina Privata il titolo della finestra non rivela niente
 - Le schede che non usi da un po' si addormentano: la batteria ringrazia
+
+**Workspaces Pro** *(Developer)* lo trasforma in un browser completo:
+
+- **Spazi illimitati** con nome, icona e colore, ognuno con accessi separati se vuoi (Ctrl+1…9)
+- **Preferiti** in alto, uguali in tutti gli spazi (⌘1…9)
+- **Barra comandi** (⌘T o ⌘K): schede aperte, cronologia, archivio, comandi e ricerca nello stesso campo
+- **Schermo diviso** fino a 4 schede: ⌥clic su una scheda
+- **Anteprima**: i link aperti dai preferiti e dai siti salvati si aprono sopra, senza perdere il posto
+- **Archivio automatico** delle schede che non guardi da 12 ore (le ritrovi nella barra comandi)
+- **Ritocchi**: il tuo CSS per ogni sito (testo più grande, larghezza da lettura, colori invertiti…)
+- **Mini player** nella barra quando una scheda nascosta sta suonando
+- **Finestrina veloce** da qualsiasi app con ⌥⌘N · ⇧⌘C copia indirizzo · ⇧⌘T riapre l'ultima scheda chiusa
+- Con la barra nascosta (⌘S), porta il mouse sul bordo sinistro e ricompare
 
 <p align="center"><img src="docs/workspaces.png" alt="Workspaces" width="900"></p>
 
@@ -121,7 +142,7 @@ Dal logo di Septem nella barra in alto → **Aggiorna Septem…** (Septem ti avv
 
 **Posso usare il codice per un'app mia?** No: Septem è gratis da usare e il codice è visibile, ma non si può copiare, ripubblicare o vendere. Dettagli nella [licenza](LICENSE).
 
-**Voglio contribuire.** Le pull request sono benvenute. Si compila con `bash build.sh`: serve solo `swiftc`, niente Xcode. Il Core sta in `Sources/`, ogni pacchetto in `Packs/<Nome>/` (compilato con `-D NOME` solo se scelto): `SEPTEM_PACKS="developer" bash build.sh` compila solo Core + Developer.
+**Voglio contribuire.** Le pull request sono benvenute. Si compila con `bash build.sh`: serve solo `swiftc`, niente Xcode. Il Core sta in `Sources/`, ogni modulo in `Packs/<Nome>/` (compilato con `-D NOME` solo se scelto): `SEPTEM_PACKS="developer" bash build.sh` compila solo Core + Developer, `bash scripts/check-packs.sh` controlla tutte le combinazioni principali.
 
 ---
 

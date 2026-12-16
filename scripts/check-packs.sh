@@ -1,21 +1,16 @@
 #!/bin/bash
-# Controlla che Septem compili con ogni combinazione di pacchetti (solo controllo, non installa niente).
+# Controlla che Septem compili con le combinazioni di moduli più importanti
+# (solo controllo: non produce e non installa niente).
 #   bash scripts/check-packs.sh
 cd "$(dirname "$0")/.."
-SDK="$(xcrun --sdk macosx --show-sdk-path)"
-ARCH="$(uname -m)"
 ok=0; fail=0
-for combo in "" "STUDENTE" "DEVELOPER" "STUDENTE DEVELOPER"; do
-  FILES=(Sources/*.swift); FLAGS=()
-  for f in ${combo}; do
-    name="$(echo "${f:0:1}")$(echo "${f:1}" | tr '[:upper:]' '[:lower:]')"
-    FILES+=(Packs/${name}/*.swift); FLAGS+=(-D "${f}")
-  done
-  label="Core${combo:+ + ${combo}}"
-  if out="$(xcrun swiftc -typecheck -swift-version 5 -target "${ARCH}-apple-macos14.0" -sdk "${SDK}" -module-name Septem ${FLAGS[@]+"${FLAGS[@]}"} "${FILES[@]}" 2>&1)" && ! echo "${out}" | grep -q "error:"; then
-    echo "✅ ${label}"; ok=$((ok+1))
+for combo in "nessuno" "studente" "developer" "tutto" \
+             "orario" "compiti" "managebac" "archivio" "workspaces" "workspacespro" "claude" "mcp"; do
+  want="${combo}"; [ "${combo}" = "nessuno" ] && want=" "
+  if out="$(SEPTEM_CHECK=1 SEPTEM_PACKS="${want}" bash build.sh 2>&1)" && ! echo "${out}" | grep -q "error:"; then
+    echo "✅ ${combo}"; ok=$((ok+1))
   else
-    echo "❌ ${label}"; echo "${out}" | grep -A3 "error:" | head -40; fail=$((fail+1))
+    echo "❌ ${combo}"; echo "${out}" | grep -A3 "error:" | head -30; fail=$((fail+1))
   fi
 done
 echo "${ok} ok, ${fail} con errori"

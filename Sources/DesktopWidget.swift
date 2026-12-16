@@ -76,12 +76,15 @@ final class DesktopWidgetController: ObservableObject {
 }
 
 struct DesktopWidgetView: View {
+    @ObservedObject var palette = PaletteWatcher.shared
     @ObservedObject var controller: DesktopWidgetController
     @ObservedObject var schedule: ScheduleModel
     @ObservedObject var spotify: SpotifyManager
     @ObservedObject var homework: HomeworkStore
 
-    var body: some View {
+    var body: some View { bodyContent.id(palette.version) }
+
+    @ViewBuilder private var bodyContent: some View {
         VStack(spacing: 0) {
             content
             Spacer(minLength: 0)
@@ -110,13 +113,13 @@ struct DesktopWidgetView: View {
         }
         .padding(18)
         .frame(width: DesktopWidgetController.size.width, alignment: .leading)
-        .foregroundStyle(.white)
-        .shadow(color: .black.opacity(0.6), radius: 2, x: 0, y: 1) // readable on any wallpaper
-        .background(Color.black.opacity(controller.editing ? 0.01 : 0)) // something to grab while moving
+        .foregroundStyle(Palette.ink)
+        .shadow(color: Palette.paper.opacity(0.6), radius: 2, x: 0, y: 1) // readable on any wallpaper
+        .background(Palette.paper.opacity(controller.editing ? 0.01 : 0)) // something to grab while moving
         .overlay {
             if controller.editing {
                 RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(Color.white.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                    .strokeBorder(Palette.ink.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
             }
         }
     }
@@ -142,8 +145,8 @@ struct DesktopWidgetView: View {
                     .font(.system(size: 12)).opacity(0.6)
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
-                        Rectangle().fill(Color.white.opacity(0.18))
-                        Rectangle().fill(Color.white).frame(width: g.size.width * cur.progress(at: now))
+                        Rectangle().fill(Palette.ink.opacity(0.18))
+                        Rectangle().fill(Palette.ink).frame(width: g.size.width * cur.progress(at: now))
                     }
                 }
                 .frame(height: 2)
@@ -202,7 +205,7 @@ struct DesktopWidgetView: View {
                             .font(.system(size: 10, design: .monospaced)).opacity(0.45)
                     }
                     .padding(.vertical, isLesson ? 5 : 3)
-                    .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.12)).frame(height: 0.5) }
+                    .overlay(alignment: .top) { Rectangle().fill(Palette.ink.opacity(0.12)).frame(height: 0.5) }
                 }
             }
         }

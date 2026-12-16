@@ -397,11 +397,14 @@ enum DeadlineFmt {
 }
 
 struct DeadlinesWidgetView: View {
+    @ObservedObject var palette = PaletteWatcher.shared
     @ObservedObject var controller: DeadlinesWidgetController
     @ObservedObject var schedule: ScheduleModel
     @ObservedObject var store: ManageBacStore
 
-    var body: some View {
+    var body: some View { bodyContent.id(palette.version) }
+
+    @ViewBuilder private var bodyContent: some View {
         let now = schedule.now
         let list = store.upcoming(from: now)
         VStack(alignment: .leading, spacing: 18) {
@@ -431,12 +434,12 @@ struct DeadlinesWidgetView: View {
         .padding(18)
         .frame(width: DeadlinesWidgetController.size.width, height: DeadlinesWidgetController.size.height, alignment: .topLeading)
         .coordinateSpace(name: "deadlinesWidget")
-        .foregroundStyle(.white)
-        .shadow(color: .black.opacity(0.6), radius: 2, x: 0, y: 1)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(controller.editing ? 0.06 : 0)))
+        .foregroundStyle(Palette.ink)
+        .shadow(color: Palette.paper.opacity(0.6), radius: 2, x: 0, y: 1)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Palette.ink.opacity(controller.editing ? 0.06 : 0)))
         .overlay {
             if controller.editing {
-                RoundedRectangle(cornerRadius: 12).strokeBorder(Color.white.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.ink.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
             }
         }
         .environment(\.colorScheme, .dark)
@@ -478,7 +481,7 @@ struct DeadlinesWidgetView: View {
                 let sub = subject(d)
                 HStack(alignment: .center, spacing: 10) {
                     RoundedRectangle(cornerRadius: 1.5)
-                        .fill(sub.map { Color(hex: $0.colorHex) } ?? Color.white.opacity(0.25))
+                        .fill(sub.map { Color(hex: $0.colorHex) } ?? Palette.ink.opacity(0.25))
                         .frame(width: 3, height: 26)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(d.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
@@ -561,6 +564,7 @@ final class LockTaskModel: ObservableObject {
 }
 
 struct LockTaskCard: View {
+    @ObservedObject var palette = PaletteWatcher.shared
     @ObservedObject var model: LockTaskModel
     @ObservedObject var store = ManageBacStore.shared
     @ObservedObject var schedule: ScheduleModel
@@ -571,7 +575,9 @@ struct LockTaskCard: View {
         return model.importantOnly ? all.filter(store.isImportant) : all
     }
 
-    var body: some View {
+    var body: some View { bodyContent.id(palette.version) }
+
+    @ViewBuilder private var bodyContent: some View {
         let items = list
         let i = items.isEmpty ? 0 : min(model.index, items.count - 1)
         VStack(alignment: .leading, spacing: 8) {
@@ -604,17 +610,17 @@ struct LockTaskCard: View {
         }
         .padding(.horizontal, 18).padding(.vertical, 12)
         .frame(width: Self.size.width, height: Self.size.height)
-        .background(Color.black.opacity(0.16))
+        .background(Palette.paper.opacity(0.16))
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.white.opacity(0.08)))
-        .foregroundStyle(.white)
-        .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Palette.ink.opacity(0.08)))
+        .foregroundStyle(Palette.ink)
+        .shadow(color: Palette.paper.opacity(0.45), radius: 3, y: 1)
         .environment(\.colorScheme, .dark)
     }
 
     private func row(_ d: Deadline) -> some View {
         let sub = SubjectMatcher.match(d, in: schedule.timetable.subjects)
-        let color = sub.map { Color(hex: $0.colorHex) } ?? Color.white.opacity(0.5)
+        let color = sub.map { Color(hex: $0.colorHex) } ?? Palette.ink.opacity(0.5)
         return HStack(spacing: 12) {
             RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 4, height: 38)
             VStack(alignment: .leading, spacing: 3) {
@@ -652,8 +658,8 @@ struct LockTaskCard: View {
             }
             .font(.system(size: 10, weight: .semibold))
             .padding(.horizontal, 9).padding(.vertical, 4)
-            .background(Capsule().fill(Color.white.opacity(on ? 0.22 : 0.06)))
-            .foregroundStyle(on ? Color.white : Color.white.opacity(0.6))
+            .background(Capsule().fill(Palette.ink.opacity(on ? 0.22 : 0.06)))
+            .foregroundStyle(on ? Palette.ink : Palette.ink.opacity(0.6))
         }
         .buttonStyle(.plain)
     }
@@ -662,7 +668,7 @@ struct LockTaskCard: View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 11, weight: .bold))
                 .frame(width: 24, height: 24)
-                .background(Circle().fill(Color.white.opacity(enabled ? 0.12 : 0.04)))
+                .background(Circle().fill(Palette.ink.opacity(enabled ? 0.12 : 0.04)))
                 .opacity(enabled ? 1 : 0.3)
         }
         .buttonStyle(.plain)

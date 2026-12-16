@@ -75,7 +75,7 @@ final class LockScreenController: NSObject, ObservableObject {
     private let schedule: ScheduleModel
     private var panel: LockScreenPanel?
     private var taskPanel: LockScreenPanel?
-    #if STUDENTE
+    #if MANAGEBAC
     private let taskModel = LockTaskModel()
     #endif
     private var observers: [NSObjectProtocol] = []
@@ -105,7 +105,7 @@ final class LockScreenController: NSObject, ObservableObject {
         // Track appears/disappears while locked.
         spotify.$track.map { $0 == nil }.removeDuplicates().receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.refresh() }.store(in: &cancellables)
-        #if STUDENTE
+        #if MANAGEBAC
         ManageBacStore.shared.$items.map(\.isEmpty).removeDuplicates().receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.refresh() }.store(in: &cancellables)
         #endif
@@ -113,7 +113,7 @@ final class LockScreenController: NSObject, ObservableObject {
 
     @objc private func didLock() {
         locked = true
-        #if STUDENTE
+        #if MANAGEBAC
         taskModel.reset(now: Date())
         #endif
         refresh()
@@ -132,7 +132,7 @@ final class LockScreenController: NSObject, ObservableObject {
     func refresh() {
         guard SkyLight.shared.available, locked, displayAwake else { hide(); hideTasks(); return }
         if Prefs.bool(Prefs.lockScreen) && spotify.track != nil { show() } else { hide() }
-        #if STUDENTE
+        #if MANAGEBAC
         let wantTasks = UserDefaults.standard.bool(forKey: ManageBacStore.lockKey)
             && !ManageBacStore.shared.upcoming(from: Date()).isEmpty
         if wantTasks { showTasks() } else { hideTasks() }
@@ -150,7 +150,7 @@ final class LockScreenController: NSObject, ObservableObject {
                       width: Self.size.width, height: Self.size.height)
     }
 
-    #if STUDENTE
+    #if MANAGEBAC
     private var taskFrame: NSRect {
         let m = musicFrame
         let s = LockTaskCard.size
@@ -215,11 +215,14 @@ final class LockScreenController: NSObject, ObservableObject {
 // MARK: - Card
 
 struct LockScreenCard: View {
+    @ObservedObject var palette = PaletteWatcher.shared
     @ObservedObject var controller: LockScreenController
     @ObservedObject var spotify: SpotifyManager
     @ObservedObject var schedule: ScheduleModel
 
-    var body: some View {
+    var body: some View { bodyContent.id(palette.version) }
+
+    @ViewBuilder private var bodyContent: some View {
         ZStack {
             background
             if let t = spotify.track {
@@ -240,8 +243,8 @@ struct LockScreenCard: View {
                             }
                             .foregroundStyle(spotify.accent)
                             Text(t.name).font(.system(size: 18, weight: .bold)).lineLimit(1)
-                            Text(t.artist).font(.system(size: 13)).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
-                            Text(t.album).font(.system(size: 11)).foregroundStyle(.white.opacity(0.4)).lineLimit(1)
+                            Text(t.artist).font(.system(size: 13)).foregroundStyle(Palette.ink.opacity(0.65)).lineLimit(1)
+                            Text(t.album).font(.system(size: 11)).foregroundStyle(Palette.ink.opacity(0.4)).lineLimit(1)
                         }
                     }
                     LockProgress(spotify: spotify, live: controller.locked && controller.displayAwake)
@@ -257,21 +260,21 @@ struct LockScreenCard: View {
         }
         .frame(width: LockScreenController.size.width, height: LockScreenController.size.height)
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.08)))
+        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Palette.ink.opacity(0.08)))
         .environment(\.colorScheme, .dark)
-        .foregroundStyle(.white)
-        .shadow(color: .black.opacity(0.45), radius: 3, y: 1) // testo leggibile anche con lo sfondo più trasparente
+        .foregroundStyle(Palette.ink)
+        .shadow(color: Palette.paper.opacity(0.45), radius: 3, y: 1) // testo leggibile anche con lo sfondo più trasparente
     }
 
     private var background: some View {
         ZStack {
-            Color.black.opacity(0.16)
+            Palette.paper.opacity(0.16)
             if let img = spotify.artwork {
                 // Cover blurred once into a soft colored backdrop.
                 Image(nsImage: img).resizable().aspectRatio(contentMode: .fill)
                     .blur(radius: 40).opacity(0.22)
             }
-            LinearGradient(colors: [.clear, .black.opacity(0.18)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [.clear, Palette.paper.opacity(0.18)], startPoint: .top, endPoint: .bottom)
         }
     }
 
@@ -280,7 +283,7 @@ struct LockScreenCard: View {
             Image(systemName: symbol).font(.system(size: size, weight: .semibold))
                 .frame(width: size + 12, height: size + 12)
         }
-        .buttonStyle(PressableStyle(hoverFill: .white.opacity(0.15)))
+        .buttonStyle(PressableStyle(hoverFill: Palette.ink.opacity(0.15)))
     }
 }
 
@@ -302,8 +305,8 @@ struct LockProgress: View {
             Text(Fmt.clock(pos)).frame(width: 36, alignment: .trailing)
             GeometryReader { g in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.18))
-                    Capsule().fill(Color.white).frame(width: max(5, g.size.width * min(1, pos / dur)))
+                    Capsule().fill(Palette.ink.opacity(0.18))
+                    Capsule().fill(Palette.ink).frame(width: max(5, g.size.width * min(1, pos / dur)))
                 }
             }
             .frame(height: 5)
@@ -311,6 +314,6 @@ struct LockProgress: View {
         }
         .font(.system(size: 10, weight: .medium, design: .rounded))
         .monospacedDigit()
-        .foregroundStyle(.white.opacity(0.6))
+        .foregroundStyle(Palette.ink.opacity(0.6))
     }
 }

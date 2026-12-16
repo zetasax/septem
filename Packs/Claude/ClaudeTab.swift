@@ -2,7 +2,16 @@ import SwiftUI
 
 struct ClaudeTab: View {
     @ObservedObject var claude: ClaudeMonitor
-    private let connectedState = State<Bool>(initialValue: ClaudeConnector.isConnected)
+    private let connectedState = State<Bool>(initialValue: ClaudeTab.mcpConnected)
+
+    /// Septem MCP è collegato all'app Claude? (solo se il modulo MCP c'è)
+    static var mcpConnected: Bool {
+        #if MCP
+        return ClaudeConnector.isConnected
+        #else
+        return false
+        #endif
+    }
     private var connected: Bool { get { connectedState.wrappedValue } nonmutating set { connectedState.wrappedValue = newValue } }
     private let messageState = State<String?>(initialValue: nil)
     private var message: String? { get { messageState.wrappedValue } nonmutating set { messageState.wrappedValue = newValue } }

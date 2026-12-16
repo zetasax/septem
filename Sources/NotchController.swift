@@ -149,19 +149,27 @@ final class NotchController: ObservableObject {
     var openSettings: () -> Void = {}
     var openArchive: () -> Void = {}
     var openWorkspaces: () -> Void = {}
-    #if DEVELOPER
+    #if CLAUDE
     let claude = ClaudeMonitor.shared
     private var claudeVisible: Bool { claude.visible }
     #else
     private var claudeVisible: Bool { false }
     #endif
 
+    /// La scheda da cui partire: la scuola se c'è, sennò i compiti, sennò la musica.
+    static var homeTab: Tab {
+        if Feature.orario.installed { return .school }
+        if Feature.compiti.installed || Feature.managebac.installed { return .homework }
+        return .music
+    }
+
     /// Le schede visibili: scuola e compiti solo col pacchetto Studente,
     /// quella di Claude solo col pacchetto Developer e se Claude è sul Mac (ed è attiva nelle impostazioni).
     var visibleTabs: [Tab] {
         Tab.allCases.filter { t in
             switch t {
-            case .school, .homework: return Pack.studente.installed
+            case .school: return Feature.orario.installed
+            case .homework: return Feature.compiti.installed || Feature.managebac.installed
             case .claude: return claudeVisible
             default: return true
             }
@@ -187,8 +195,11 @@ final class NotchController: ObservableObject {
         self.stats = stats
         self.geo = NotchGeometry.current()
         let saved = Tab(rawValue: UserDefaults.standard.string(forKey: Prefs.lastTab) ?? "") ?? .school
-        let home: Tab = Pack.studente.installed ? .school : .music
-        self.tab = (saved == .claude || (!Pack.studente.installed && (saved == .school || saved == .homework))) ? home : saved
+        let home = NotchController.homeTab
+        let ok = (saved == .school && Feature.orario.installed)
+            || (saved == .homework && (Feature.compiti.installed || Feature.managebac.installed))
+            || saved == .music || saved == .stats
+        self.tab = ok ? saved : home
 
         let p = NotchPanel(frame: .zero)
         let host = FirstClickHostingView(rootView: NotchRootView(c: self, spotify: spotify, schedule: schedule,
@@ -226,12 +237,12 @@ final class NotchController: ObservableObject {
             .sink { [weak self] _ in self?.refreshActivity() }.store(in: &cancellables)
         schedule.$status.receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.refreshActivity() }.store(in: &cancellables)
-        #if DEVELOPER
+        #if CLAUDE
         claude.objectWillChange.receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &cancellables)
         claude.onChange = { [weak self] in
             guard let self else { return }
-            if self.tab == .claude && !self.claude.visible { self.tab = Pack.studente.installed ? .school : .music }
+            if self.tab == .claude && !self.claude.visible { self.tab = NotchController.homeTab }
             self.refreshActivity()
         }
         #endif
@@ -418,7 +429,7 @@ final class NotchController: ObservableObject {
         let st = schedule.status
         let now = Date()
         let playing = spotify.isPlaying
-        if Pack.studente.installed && Prefs.bool(Prefs.showLessonInNotch) {
+        if Feature.orario.installed && Prefs.bool(Prefs.showLessonInNotch) {
             if let cur = st.current {
                 let left = cur.end.timeIntervalSince(now)
                 if cur.kind != .breakTime {
@@ -435,7 +446,7 @@ final class NotchController: ObservableObject {
                 }
             }
         }
-        #if DEVELOPER
+        #if CLAUDE
         if claude.visible, let s = claude.session {
             switch claude.state {
             case .working: return .claude(text: Fmt.compact(Date().timeIntervalSince(s.turnStart)))

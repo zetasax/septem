@@ -9,19 +9,22 @@ struct SettingsView: View {
         TabView {
             GeneralSettings(stats: stats)
                 .tabItem { Label("Generale", systemImage: "gearshape") }
-            if Pack.studente.installed {
+            if Feature.orario.installed {
                 TimetableEditor(schedule: schedule)
                     .tabItem { Label("Orario", systemImage: "calendar") }
                 SlotsEditor(schedule: schedule)
                     .tabItem { Label("Ore", systemImage: "clock") }
+            }
+            if Feature.school {
                 SubjectsEditor(schedule: schedule)
                     .tabItem { Label("Materie", systemImage: "paintpalette") }
             }
-            PacksSettings()
-                .tabItem { Label("Pacchetti", systemImage: "shippingbox") }
+            CustomizeSettings()
+                .tabItem { Label("Personalizza", systemImage: "slider.horizontal.3") }
         }
         .padding(16)
         .frame(minWidth: 860, minHeight: 640)
+        .septemWindowStyle()
     }
 }
 
@@ -39,7 +42,7 @@ struct GeneralSettings: View {
     @AppStorage(Prefs.haptics) private var haptics = true
     @AppStorage(Prefs.desktopWidget) private var desktopWidget = true
     @AppStorage(Prefs.menuBarCountdown) private var menuBarCountdown = false
-    #if STUDENTE
+    #if MANAGEBAC
     @AppStorage(ManageBacStore.urlKey) private var managebacURL = ""
     @AppStorage(ManageBacStore.statusKey) private var managebacStatus = ""
     @AppStorage(DeadlinesWidgetController.key) private var deadlinesWidget = false
@@ -59,7 +62,7 @@ struct GeneralSettings: View {
     var body: some View {
         Form {
             Section("Notch") {
-                if Pack.studente.installed {
+                if Feature.orario.installed {
                     Toggle("Mostra la lezione in corso e il countdown nel notch", isOn: $showLesson)
                     Toggle("Avvisi a inizio lezione, pause e 5 minuti prima", isOn: $lessonPeeks)
                 }
@@ -69,12 +72,14 @@ struct GeneralSettings: View {
                 Toggle("Spotify sulla schermata di blocco", isOn: $lockScreenNP)
                 Toggle("Feedback aptico sul trackpad", isOn: $haptics)
             }
-            #if STUDENTE
+            #if ORARIO
             Section("Scuola") {
                 Toggle("Metti in pausa Spotify quando inizia una lezione", isOn: $autoPause)
                 Toggle("Widget orario sulla scrivania", isOn: $desktopWidget)
                 Toggle("Countdown nella barra dei menu", isOn: $menuBarCountdown)
             }
+            #endif
+            #if MANAGEBAC
             Section("ManageBac") {
                 TextField("Link del calendario (webcal://…)", text: $managebacURL)
                     .textFieldStyle(.roundedBorder)
@@ -89,13 +94,14 @@ struct GeneralSettings: View {
                 }
             }
             #endif
-            #if DEVELOPER
+            #if CLAUDE
             Section("Claude") {
                 Toggle("Scheda Claude nel notch (compare solo se Claude è sul Mac)", isOn: $claudeTab)
                 Toggle("Avvisami nel notch quando Claude finisce o ha bisogno di me", isOn: $claudePeeks)
                     .disabled(!claudeTab)
                 Toggle("Capisci da solo quando Claude lavora (anche nel cloud, zero token)", isOn: $claudeDetect)
                     .disabled(!claudeTab)
+                #if MCP
                 HStack {
                     Text(ClaudeConnector.isConnected ? "Septem MCP collegato a Claude" : "Septem MCP non collegato")
                     Spacer()
@@ -109,6 +115,7 @@ struct GeneralSettings: View {
                 if ClaudeConnector.isConnected && ClaudeConnector.isFull != mcpFull {
                     Button("Applica e riavvia Claude") { ClaudeConnector.connectAndRestart { _ in } }
                 }
+                #endif
                 Text("Senza MCP Septem legge solo i file che Claude salva sul Mac (task Code e Cowork locali): zero token. Con l'MCP Claude aggiorna il notch anche nel cloud: circa 200 token a conversazione più poche decine a ogni aggiornamento (solo a inizio task, quando ti aspetta e alla fine). Con orario, scadenze e compiti attivi sono circa 200 token in più.")
                     .font(.caption).foregroundStyle(.secondary)
             }
@@ -381,7 +388,7 @@ struct SubjectsEditor: View {
                 }
             }
             HStack(spacing: 12) {
-                #if STUDENTE
+                #if ORARIO
                 Menu("Aggiungi materia IB") {
                     ForEach(IBCatalog.groups) { group in
                         Menu(group.title) {
@@ -426,55 +433,84 @@ struct SubjectsEditor: View {
     }
 }
 
-// MARK: - Pacchetti
+// MARK: - Personalizza: colori e moduli
 
-/// Scegli cosa c'è in Septem. Cambiare pacchetti = Septem si riscarica da GitHub e si ricompila
-/// solo con quelli scelti (circa un minuto). Orario, compiti, statistiche e impostazioni restano.
-struct PacksSettings: View {
-    private let choiceState = State<Set<Pack>>(initialValue: Set(Pack.installedPacks))
-    private var choice: Set<Pack> { get { choiceState.wrappedValue } nonmutating set { choiceState.wrappedValue = newValue } }
+struct CustomizeSettings: View {
+    @ObservedObject var palette = PaletteWatcher.shared
+    private let choiceState = State<Set<Feature>>(initialValue: Set(Feature.installedList))
+    private var choice: Set<Feature> { get { choiceState.wrappedValue } nonmutating set { choiceState.wrappedValue = newValue } }
 
-    private var changed: Bool { choice != Set(Pack.installedPacks) }
+    private var installed: Set<Feature> { Set(Feature.installedList) }
+    private var changed: Bool { Estimate.closed(choice) != installed }
 
     var body: some View {
         Form {
             Section {
+                ColorPairEditor()
+            } header: {
+                Text("Aspetto")
+            } footer: {
+                Text("Valgono per finestre, pulsanti e widget. Il notch resta sempre nero, così sembra parte della fotocamera.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
+            Section {
+                HStack(spacing: 10) {
+                    ForEach(Preset.allCases) { p in
+                        Button(p.title) { choice = p.features }
+                            .buttonStyle(.bordered)
+                    }
+                    Button("Tutto") { choice = Set(Feature.allCases) }.buttonStyle(.bordered)
+                    Button("Solo Core") { choice = [] }.buttonStyle(.bordered)
+                    Spacer()
+                }
                 HStack(spacing: 12) {
-                    Image(systemName: "square.stack.3d.up.fill").font(.system(size: 18)).frame(width: 28)
+                    Image(systemName: "square.stack.3d.up").font(.system(size: 16)).frame(width: 26)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Septem Core").font(.headline)
                         Text("Notch, musica da qualsiasi app, statistiche, schermata di blocco, aggiornamenti").font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Text("sempre incluso").font(.caption).foregroundStyle(.secondary)
+                    Text("sempre").font(.caption).foregroundStyle(.secondary)
                 }
-                ForEach(Pack.allCases) { pack in
+                ForEach(Feature.allCases) { f in
                     Toggle(isOn: Binding(
-                        get: { choice.contains(pack) },
-                        set: { on in if on { choice.insert(pack) } else { choice.remove(pack) } })) {
+                        get: { Estimate.closed(choice).contains(f) },
+                        set: { on in
+                            if on { choice.insert(f); choice.formUnion(f.requires) }
+                            else { choice = choice.filter { $0 != f && !$0.requires.contains(f) } }
+                        })) {
                         HStack(spacing: 12) {
-                            Image(systemName: pack.symbol).font(.system(size: 18)).frame(width: 28)
+                            Image(systemName: f.symbol).font(.system(size: 16)).frame(width: 26)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(pack.title).font(.headline)
-                                Text(pack.detail).font(.caption).foregroundStyle(.secondary)
+                                Text(f.title).font(.headline)
+                                Text(f.detail).font(.caption).foregroundStyle(.secondary)
                             }
                         }
                     }
                     .toggleStyle(.switch)
                 }
             } header: {
-                Text("Pacchetti installati")
+                Text("Moduli")
             } footer: {
-                Text("Septem contiene solo il codice dei pacchetti che scegli: quello che non usi non c'è proprio. Se cambi idea, Septem si riscarica da GitHub con i pacchetti scelti e si riapre da solo (circa un minuto). I tuoi dati restano anche se togli un pacchetto: rimettendolo ritrovi tutto.")
-                    .font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 6) {
+                    let e = Estimate(Estimate.closed(choice))
+                    Text("Peso stimato: \(e.sizeText) · Batteria: \(e.energyText)").font(.caption.weight(.semibold))
+                    Text("Septem contiene solo il codice dei moduli che scegli. Se cambi, si riscarica da GitHub con i moduli scelti e si riapre da solo (circa un minuto). I tuoi dati restano anche se togli un modulo: se lo rimetti ritrovi tutto.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            HStack {
+                Button("Riapri l'installer di Septem…") { Updater.shared.reinstall(setup: true) }
+                    .help("Riscarica Septem e apre la finestra per scegliere moduli e colori")
+                Spacer()
             }
             if changed {
                 HStack {
                     Spacer()
-                    Button("Annulla") { choice = Set(Pack.installedPacks) }
+                    Button("Annulla") { choice = installed }
                     Button("Applica e reinstalla Septem") {
-                        let list = Pack.allCases.filter { choice.contains($0) }
-                        Pack.saveChoice(list)
+                        Feature.saveChoice(choice)
                         Updater.shared.reinstall()
                     }
                     .keyboardShortcut(.defaultAction)
@@ -482,5 +518,104 @@ struct PacksSettings: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+    }
+}
+
+/// I due colori: coppie pronte + scelta libera, con anteprima di un widget.
+struct ColorPairEditor: View {
+    @ObservedObject var palette = PaletteWatcher.shared
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 18) {
+            VStack(alignment: .leading, spacing: 12) {
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(34), spacing: 10), count: 8), spacing: 10) {
+                    ForEach(Palette.presets.indices, id: \.self) { i in
+                        let name = Palette.presets[i].0
+                        let c = Palette.presets[i].1
+                        Button { Palette.set(c) } label: {
+                            ZStack {
+                                Circle().fill(Color(hex: c.paper))
+                                Circle().trim(from: 0, to: 0.5).fill(Color(hex: c.ink)).rotationEffect(.degrees(-45))
+                                Circle().strokeBorder(Color.gray.opacity(0.5), lineWidth: 1)
+                                if Palette.current == c {
+                                    Circle().strokeBorder(Palette.control, lineWidth: 2).padding(-4)
+                                }
+                            }
+                            .frame(width: 30, height: 30)
+                        }
+                        .buttonStyle(.plain)
+                        .help(name)
+                    }
+                }
+                HStack(spacing: 18) {
+                    ColorPicker("Principale", selection: Binding(
+                        get: { Palette.ink },
+                        set: { var c = Palette.current; c.ink = $0.hexString; Palette.set(c) }), supportsOpacity: false)
+                    ColorPicker("Sfondo", selection: Binding(
+                        get: { Palette.paper },
+                        set: { var c = Palette.current; c.paper = $0.hexString; Palette.set(c) }), supportsOpacity: false)
+                    Button("Bianco e nero") { Palette.set(.classic) }.buttonStyle(.link)
+                }
+            }
+            Spacer(minLength: 0)
+            ThemePreview().frame(width: 190, height: 112)
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+/// Piccola anteprima: un widget e un pulsante con i colori scelti.
+struct ThemePreview: View {
+    @ObservedObject var palette = PaletteWatcher.shared
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.paper)
+            RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.ink.opacity(0.15))
+            VStack(alignment: .leading, spacing: 4) {
+                Text("MARTEDÌ").font(.system(size: 9, weight: .heavy, design: .monospaced)).opacity(0.5)
+                Text("Physics HL").font(.system(size: 18, weight: .light))
+                Text("finisce tra 12 min").font(.system(size: 10)).opacity(0.6)
+                Spacer(minLength: 0)
+                Text("Apri").font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Palette.paper)
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(Capsule().fill(Palette.ink))
+            }
+            .foregroundStyle(Palette.ink)
+            .padding(12)
+        }
+        .id(palette.version)
+    }
+}
+
+/// Stima del peso dell'app e del consumo di batteria (gli stessi numeri dell'installer).
+struct Estimate {
+    static let coreKB = 3_400
+    static let kb: [Feature: Int] = [.orario: 260, .compiti: 90, .managebac: 520, .archivio: 110,
+                                      .workspaces: 980, .workspacespro: 1_300, .claude: 650, .mcp: 300]
+    /// 0 = niente, 1 = pochissimo… quanto lavora in sottofondo.
+    static let energy: [Feature: Double] = [.orario: 0.4, .compiti: 0, .managebac: 0.3, .archivio: 0,
+                                             .workspaces: 0, .workspacespro: 0.3, .claude: 1.0, .mcp: 0.2]
+
+    let features: Set<Feature>
+    init(_ f: Set<Feature>) { features = f }
+
+    static func closed(_ f: Set<Feature>) -> Set<Feature> {
+        var all = f
+        for x in f { all.formUnion(x.requires) }
+        return all
+    }
+
+    var sizeKB: Int { Self.coreKB + features.reduce(0) { $0 + (Self.kb[$1] ?? 0) } }
+    var sizeText: String { String(format: "%.1f MB", Double(sizeKB) / 1024).replacingOccurrences(of: ".", with: ",") }
+    var energyScore: Double { 1 + features.reduce(0) { $0 + (Self.energy[$1] ?? 0) } }
+    var energyText: String {
+        switch energyScore {
+        case ..<1.5: return "minimo"
+        case ..<2.2: return "molto basso"
+        case ..<3: return "basso"
+        default: return "medio"
+        }
     }
 }

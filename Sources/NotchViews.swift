@@ -346,7 +346,7 @@ struct ExpandedView: View {
                 case .homework: HomeworkTab(schedule: schedule, homework: homework).transition(tabTransition)
                 case .stats: StatsTab(c: c, stats: stats, spotify: spotify).transition(tabTransition)
                 case .claude:
-                    #if DEVELOPER
+                    #if CLAUDE
                     ClaudeTab(claude: c.claude).transition(tabTransition)
                     #else
                     EmptyView()
@@ -400,7 +400,7 @@ struct ExpandedView: View {
                         BatteryGlyph(level: battery.level, charging: battery.pluggedIn).scaleEffect(0.85)
                     }
                 }
-                if Pack.studente.installed || Pack.developer.installed {
+                if Feature.workspaces.installed {
                     Button { c.openWorkspaces() } label: {
                         Image(systemName: "rectangle.split.2x1.fill").font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(.white.opacity(0.55))
@@ -408,7 +408,7 @@ struct ExpandedView: View {
                     .buttonStyle(.plain)
                     .help("Workspaces")
                 }
-                if Pack.studente.installed {
+                if Feature.archivio.installed {
                     Button { c.openArchive() } label: {
                         Image(systemName: "books.vertical.fill").font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(.white.opacity(0.55))

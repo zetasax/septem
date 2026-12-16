@@ -3,19 +3,20 @@
 # Niente password di amministratore: tutto finisce nella tua cartella utente.
 #   curl -fsSL https://raw.githubusercontent.com/zetasax/septem/main/install.sh | bash
 #
-# Septem = Core (notch, musica, widget, statistiche, schermata di blocco) + i pacchetti che scegli:
-#   studente   → orario e lezioni, compiti, scadenze ManageBac, archivio della scuola (IB), Workspaces
-#   developer  → Claude nel notch, Septem MCP, Workspaces
-# Al primo avvio una finestrella ti chiede quali vuoi. Puoi anche sceglierli dal Terminale:
+# Septem = Core (notch, musica, statistiche, schermata di blocco) + i moduli che scegli:
+#   orario · compiti · managebac · archivio · workspaces · workspacespro · claude · mcp
+#   preset: studente (orario compiti managebac archivio workspaces), developer (claude mcp workspacespro)
+# La prima volta si apre l'installer di Septem: scegli Studente, Developer o Personalizza e i tuoi due colori.
+# Dal Terminale, senza finestra:
 #   curl -fsSL https://raw.githubusercontent.com/zetasax/septem/main/install.sh | SEPTEM_PACKS="developer" bash
-# Agli aggiornamenti la scelta resta (la cambi in Septem › Impostazioni › Pacchetti).
+# Agli aggiornamenti la scelta resta (la cambi in Septem › Impostazioni › Personalizza).
+# Per riaprire l'installer anche se Septem c'è già: SEPTEM_SETUP=1
 set -euo pipefail
 
 REPO="zetasax/septem"
 SUPPORT="${HOME}/Library/Application Support/Septem"
 DIR="${SUPPORT}/src"
 CHOICE="${SUPPORT}/packs"
-ALL="studente developer"
 TMP="$(mktemp -d)"
 trap 'rm -rf "${TMP}"' EXIT
 
@@ -23,45 +24,9 @@ if ! xcode-select -p >/dev/null 2>&1; then
   echo "❌ Mancano gli strumenti di sviluppo Apple. Scrivi: xcode-select --install  e poi riprova."
   exit 1
 fi
-
 mkdir -p "${SUPPORT}"
 
-# ---- Quali pacchetti? ----
-ask_packs() {
-  osascript <<'OSA' 2>/dev/null || echo "ERROR"
-set opts to {"Studente IB  —  orario, compiti, ManageBac, archivio, Workspaces", "Developer  —  Claude nel notch, Workspaces, Septem MCP"}
-set picked to choose from list opts with title "Septem" with prompt "Septem Core (notch, musica, widget, statistiche) c'è sempre.
-
-Quali pacchetti vuoi aggiungere? (⌘-clic per sceglierne più di uno, nessuno = solo Core)" default items opts OK button name "Installa" cancel button name "Annulla" with multiple selections allowed and empty selection allowed
-if picked is false then return "CANCEL"
-set AppleScript's text item delimiters to "|"
-return picked as text
-OSA
-}
-
-if [ -n "${SEPTEM_PACKS:-}" ]; then
-  PACKS="$(echo "${SEPTEM_PACKS}" | tr ',[:upper:]' ' [:lower:]')"
-elif [ -f "${CHOICE}" ]; then
-  PACKS="$(cat "${CHOICE}")"
-elif [ -d "${HOME}/Applications/Septem.app" ]; then
-  # Avevi già Septem da prima dei pacchetti: tengo tutto com'era.
-  PACKS="${ALL}"
-else
-  ANSWER="$(ask_packs)"
-  if [ "${ANSWER}" = "CANCEL" ]; then echo "Installazione annullata."; exit 0; fi
-  if [ "${ANSWER}" = "ERROR" ]; then
-    PACKS="${ALL}"
-  else
-    PACKS=""
-    case "${ANSWER}" in *Studente*) PACKS="${PACKS} studente" ;; esac
-    case "${ANSWER}" in *Developer*) PACKS="${PACKS} developer" ;; esac
-  fi
-fi
-PACKS="$(echo ${PACKS})"   # spazi puliti
-echo "${PACKS}" > "${CHOICE}"
-if [ -z "${PACKS}" ]; then echo "📦 Pacchetti: solo Core"; else echo "📦 Pacchetti: Core + ${PACKS}"; fi
-
-# ---- Scarico solo quello che serve ----
+# ---- Scarico ----
 echo "⬇️  Scarico Septem…"
 TAG="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" 2>/dev/null | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1 || true)"
 if [ -n "${SEPTEM_REF:-}" ]; then
@@ -74,21 +39,81 @@ elif [ -n "${TAG}" ]; then
 else
   URL="https://github.com/${REPO}/archive/refs/heads/main.tar.gz"
 fi
-
-# Le immagini del README e i pacchetti non scelti non vengono estratti.
-EXCLUDE=(--exclude "*/docs")
-for p in Studente Developer; do
-  low="$(echo "${p}" | tr '[:upper:]' '[:lower:]')"
-  if [[ " ${PACKS} " != *" ${low} "* ]]; then EXCLUDE+=(--exclude "*/Packs/${p}"); fi
-done
-curl -fsSL "${URL}" | tar -xz -C "${TMP}" "${EXCLUDE[@]}"
+curl -fsSL "${URL}" | tar -xz -C "${TMP}" --exclude "*/docs"
 SRC="$(find "${TMP}" -mindepth 1 -maxdepth 1 -type d | head -1)"
-# Sicurezza: se tar avesse estratto comunque un pacchetto non scelto, lo tolgo.
-for p in "${SRC}"/Packs/*/; do
-  [ -d "${p}" ] || continue
-  low="$(basename "${p}" | tr '[:upper:]' '[:lower:]')"
-  if [[ " ${PACKS} " != *" ${low} "* ]]; then rm -rf "${p}"; fi
-done
+
+# ---- Serve l'installer? (prima installazione, o SEPTEM_SETUP=1) ----
+NEED_SETUP=0
+if [ -n "${SEPTEM_PACKS:-}" ]; then
+  echo "${SEPTEM_PACKS}" | tr ',[:upper:]' ' [:lower:]' > "${CHOICE}"
+elif [ "${SEPTEM_SETUP:-}" = "1" ]; then
+  NEED_SETUP=1
+elif [ ! -f "${CHOICE}" ]; then
+  if [ -d "${HOME}/Applications/Septem.app" ]; then
+    # Avevi già Septem da prima dei moduli: tengo tutto com'era.
+    echo "tutto" > "${CHOICE}"
+  else
+    NEED_SETUP=1
+  fi
+fi
+
+if [ "${NEED_SETUP}" = "1" ] && [ -f "${SRC}/Installer/SeptemInstaller.swift" ]; then
+  echo "✨ Preparo l'installer (qualche secondo)…"
+  SDK="$(xcrun --sdk macosx --show-sdk-path)"
+  ARCH="$(uname -m)"
+  if xcrun swiftc -Onone -parse-as-library -swift-version 5 -target "${ARCH}-apple-macos14.0" -sdk "${SDK}" \
+       "${SRC}/Installer/SeptemInstaller.swift" -o "${TMP}/SeptemInstaller" >"${TMP}/installer.log" 2>&1; then
+    echo "👉 Scegli i moduli e i colori nella finestra di Septem."
+    set +e
+    "${TMP}/SeptemInstaller" "${SRC}" "${DIR}"
+    CODE=$?
+    set -e
+    if [ "${CODE}" -eq 0 ]; then echo "✅ Fatto. Septem è in ${HOME}/Applications/Septem.app"; exit 0; fi
+    if [ "${CODE}" -eq 2 ]; then echo "Installazione annullata."; exit 0; fi
+    echo "❌ L'installer si è chiuso con un errore (${CODE}). Riprova, oppure scegli dal Terminale: SEPTEM_PACKS=\"studente\""
+    exit 1
+  fi
+  # Piano B: niente installer grafico, scelta veloce con una finestrella di macOS.
+  echo "   (installer grafico non disponibile: scelta veloce)"
+  grep -m3 "error:" "${TMP}/installer.log" || true
+  ANSWER="$(osascript <<'OSA' 2>/dev/null || echo "ERROR"
+set opts to {"Studente IB  —  orario, compiti, ManageBac, archivio, Workspaces", "Developer  —  Claude nel notch, Septem MCP, Workspaces Pro"}
+set picked to choose from list opts with title "Septem" with prompt "Septem Core (notch, musica, statistiche) c'è sempre.
+
+Cosa vuoi aggiungere? (⌘-clic per sceglierne più di uno, nessuno = solo Core)" default items {item 1 of opts} OK button name "Installa" cancel button name "Annulla" with multiple selections allowed and empty selection allowed
+if picked is false then return "CANCEL"
+set AppleScript's text item delimiters to "|"
+return picked as text
+OSA
+)"
+  if [ "${ANSWER}" = "CANCEL" ]; then echo "Installazione annullata."; exit 0; fi
+  if [ "${ANSWER}" = "ERROR" ]; then
+    echo "tutto" > "${CHOICE}"
+  else
+    P=""
+    case "${ANSWER}" in *Studente*) P="${P} studente" ;; esac
+    case "${ANSWER}" in *Developer*) P="${P} developer" ;; esac
+    echo "${P}" > "${CHOICE}"
+  fi
+elif [ "${NEED_SETUP}" = "1" ]; then
+  echo "tutto" > "${CHOICE}"
+fi
+
+# ---- Aggiornamento / installazione senza finestra ----
+WANT=" $(tr ',[:upper:]' ' [:lower:]' < "${CHOICE}") "
+WANT="${WANT// studente / orario compiti managebac archivio workspaces }"
+WANT="${WANT// developer / claude mcp workspaces workspacespro }"
+echo "📦 Moduli:${WANT}"
+# I moduli non scelti non finiscono sul Mac (con "tutto" restano tutti).
+if [[ "${WANT}" != *" tutto "* && "${WANT}" != *" all "* ]]; then
+  [[ "${WANT}" == *" workspacespro "* ]] && WANT="${WANT} workspaces "
+  [[ "${WANT}" == *" mcp "* ]] && WANT="${WANT} claude "
+  for p in "${SRC}"/Packs/*/; do
+    [ -d "${p}" ] || continue
+    low="$(basename "${p}" | tr '[:upper:]' '[:lower:]')"
+    if [[ "${WANT}" != *" ${low} "* ]]; then rm -rf "${p}"; fi
+  done
+fi
 
 # Un orario personale messo a mano (timetable.json) resta anche dopo l'aggiornamento.
 if [ -f "${DIR}/timetable.json" ]; then cp "${DIR}/timetable.json" "${SRC}/"; fi

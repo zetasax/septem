@@ -300,7 +300,7 @@ struct HomeworkTab: View {
     private var subjects: [Subject] { schedule.timetable.subjects }
 
     private var hasDeadlines: Bool {
-        #if STUDENTE
+        #if MANAGEBAC
         return !ManageBacStore.shared.upcoming(from: schedule.now).isEmpty
         #else
         return false
@@ -312,7 +312,7 @@ struct HomeworkTab: View {
             // Tutto in un'unica lista che scorre: il notch non cresce mai oltre la sua altezza.
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    #if STUDENTE
+                    #if MANAGEBAC
                     ManageBacSection(schedule: schedule)
                     #endif
                     if homework.items.isEmpty {
