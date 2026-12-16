@@ -4,7 +4,7 @@ import AppKit
 /// Aggiornare = scaricare la nuova versione e ricompilarla con build.sh: i dati in
 /// ~/Library/Application Support/Septem non vengono toccati.
 @MainActor
-final class Updater {
+final class Updater: ObservableObject {
     static let shared = Updater()
     static let repo = "zetasax/septem"
     static let installCommand = "curl -fsSL https://raw.githubusercontent.com/\(repo)/main/install.sh | bash"
@@ -14,21 +14,104 @@ final class Updater {
     var onStatus: ((String, String) -> Void)?
     private var watch: Timer?
     private var announcedCompile = false
-    private(set) var latest: String?
+    private var checkTimer: Timer?
+    private var idleTimer: Timer?
+    @Published private(set) var latest: String?
+    /// Le prime righe delle novità della release (da GitHub).
+    @Published private(set) var notes: [String] = []
+    @Published private(set) var checking = false
+
+    /// La versione da installare da solo quando non usi il Mac ("Più tardi").
+    var pendingVersion: String? {
+        get { UserDefaults.standard.string(forKey: "updater.pending") }
+        set {
+            objectWillChange.send()
+            if let newValue { UserDefaults.standard.set(newValue, forKey: "updater.pending") }
+            else { UserDefaults.standard.removeObject(forKey: "updater.pending") }
+        }
+    }
+    /// Avvisami quando esce una nuova versione (Impostazioni › Aggiornamenti).
+    static var notifyEnabled: Bool { UserDefaults.standard.object(forKey: "updater.notify") as? Bool ?? true }
+    /// Aggiorna da solo, senza chiedere, quando non uso il Mac.
+    static var autoEnabled: Bool { UserDefaults.standard.bool(forKey: "updater.auto") }
 
     var current: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
     var hasUpdate: Bool { latest.map { Self.newer($0, than: current) } ?? false }
 
     func start() {
-        let last = UserDefaults.standard.double(forKey: "updater.lastCheck")
-        guard Date().timeIntervalSince1970 - last > 20 * 3600 else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
-            Task { @MainActor in await self?.check(notify: true) }
+        // Appena aggiornato? Lo dico nel notch.
+        if let from = UserDefaults.standard.string(forKey: "updater.from") {
+            UserDefaults.standard.removeObject(forKey: "updater.from")
+            if from != current {
+                pendingVersion = nil
+                let v = current
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
+                    self?.onStatus?("Septem aggiornato alla \(v) ✨", "I tuoi dati sono tutti qui")
+                }
+            }
         }
+        scheduleCheck(first: true)
+        if pendingVersion != nil { startIdleWatch() }
+    }
+
+    /// Controllo ogni 6 ore (una richiesta piccola a GitHub): il primo 30 secondi dopo l'avvio se è passato abbastanza.
+    private func scheduleCheck(first: Bool = false) {
+        checkTimer?.invalidate()
+        let last = UserDefaults.standard.double(forKey: "updater.lastTry")
+        let since = Date().timeIntervalSince1970 - last
+        let wait = first ? max(30, 6 * 3600 - since) : 6 * 3600
+        checkTimer = Timer.scheduledTimer(withTimeInterval: wait, repeats: false) { _ in
+            MainActor.assumeIsolated {
+                Task { @MainActor in
+                    await Updater.shared.check(notify: true)
+                    Updater.shared.scheduleCheck()
+                }
+            }
+        }
+        checkTimer?.tolerance = 600
+    }
+
+    // MARK: Aggiorna ora / più tardi
+
+    func updateNow() {
+        pendingVersion = nil
+        idleTimer?.invalidate()
+        run()
+    }
+
+    /// "Più tardi": Septem si aggiorna da solo appena non usi il Mac per 10 minuti.
+    func later(quiet: Bool = false) {
+        pendingVersion = latest ?? pendingVersion
+        startIdleWatch()
+        if !quiet { onStatus?("Ok, ci penso io", "Aggiorno Septem quando non usi il Mac") }
+    }
+
+    private func startIdleWatch() {
+        idleTimer?.invalidate()
+        idleTimer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { _ in
+            MainActor.assumeIsolated { Updater.shared.idleTick() }
+        }
+        idleTimer?.tolerance = 60
+    }
+
+    private func idleTick() {
+        guard let v = pendingVersion, Self.newer(v, than: current) else {
+            pendingVersion = nil; idleTimer?.invalidate(); return
+        }
+        // Secondi dall'ultimo tasto o movimento del mouse (non serve nessun permesso).
+        let anyInput = CGEventType(rawValue: ~0) ?? .mouseMoved
+        let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
+        guard idle > 600, watch?.isValid != true else { return }
+        idleTimer?.invalidate()
+        pendingVersion = nil
+        run()
     }
 
     @discardableResult
     func check(notify: Bool) async -> String? {
+        checking = true
+        defer { checking = false }
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "updater.lastTry")
         guard let url = URL(string: "https://api.github.com/repos/\(Self.repo)/releases/latest") else { return nil }
         var req = URLRequest(url: url, timeoutInterval: 15)
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
@@ -38,11 +121,32 @@ final class Updater {
         UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "updater.lastCheck")
         let v = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
         latest = v
-        if notify, Self.newer(v, than: current), UserDefaults.standard.string(forKey: "updater.notified") != v {
-            UserDefaults.standard.set(v, forKey: "updater.notified")
-            onAvailable?(v)
+        notes = Self.notes(from: obj["body"] as? String ?? "")
+        guard Self.newer(v, than: current) else { pendingVersion = nil; return v }
+        if pendingVersion != nil {
+            pendingVersion = v          // c'è già un aggiornamento in attesa: diventa questo
+        } else if notify && Self.autoEnabled {
+            later(quiet: true)
+            onStatus?("È uscito Septem \(v) ✨", "Lo installo da solo quando non usi il Mac")
+        } else if notify && Self.notifyEnabled {
+            // Lo richiedo al massimo una volta al giorno se chiudi la finestrella senza scegliere.
+            let asked = UserDefaults.standard.double(forKey: "updater.askedAt")
+            if UserDefaults.standard.string(forKey: "updater.notified") != v || Date().timeIntervalSince1970 - asked > 20 * 3600 {
+                UserDefaults.standard.set(v, forKey: "updater.notified")
+                UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "updater.askedAt")
+                onAvailable?(v)
+            }
         }
         return v
+    }
+
+    /// Le voci "- …" delle note di rilascio, senza il grassetto del Markdown.
+    static func notes(from body: String) -> [String] {
+        body.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { $0.hasPrefix("- ") || $0.hasPrefix("* ") }
+            .map { String($0.dropFirst(2)).replacingOccurrences(of: "**", with: "") }
+            .map { $0.count > 110 ? String($0.prefix(108)) + "…" : $0 }
+            .prefix(4).map { $0 }
     }
 
     static func newer(_ a: String, than b: String) -> Bool {
@@ -70,6 +174,7 @@ final class Updater {
             }
             a.addButton(withTitle: "Annulla")
             guard a.runModal() == .alertFirstButtonReturn else { return }
+            pendingVersion = nil
             run()
         }
     }
@@ -81,6 +186,7 @@ final class Updater {
     /// Lancia l'installazione staccata da Septem: build.sh chiude e riapre l'app alla fine.
     private func run(setup: Bool = false) {
         let log = Storage.url("update.log").path
+        UserDefaults.standard.set(current, forKey: "updater.from")
         // Un'installazione alla volta: se ne parte un'altra, si cancellerebbero i file a vicenda.
         if watch?.isValid == true {
             onStatus?("Sto già reinstallando Septem", "Aspetta che finisca: si riapre da solo")

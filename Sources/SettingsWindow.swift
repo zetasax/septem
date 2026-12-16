@@ -123,6 +123,7 @@ struct GeneralSettings: View {
             #if GITHUB
             GitHubSettingsSection()
             #endif
+            UpdateSettingsSection()
             Section("Sistema") {
                 Toggle("Apri Septem al login (sempre attivo)", isOn: Binding(
                     get: { loginEnabled },

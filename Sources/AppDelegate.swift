@@ -113,8 +113,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         schedule.start()
         updateStatusTitle()
 
-        Updater.shared.onAvailable = { [weak self] v in
-            self?.notch.showPeek(.message("È uscito Septem \(v) ✨", "🎓 › Aggiorna Septem: i tuoi dati restano"), duration: 5)
+        Updater.shared.onAvailable = { v in
+            UpdatePrompt.shared.show(version: v)
         }
         Updater.shared.onStatus = { [weak self] title, subtitle in
             self?.notch.showPeek(.message(title, subtitle), duration: 4)
