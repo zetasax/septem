@@ -1286,9 +1286,6 @@ struct WSSidebar: View {
         VStack(spacing: 10) {
             toolbar.padding(.top, 10)
             addressBar
-            #if WORKSPACESPRO
-            WSFavoritesGrid(model: model, actions: actions)
-            #endif
             GeometryReader { g in
                 HStack(spacing: 0) {
                     ForEach(0..<model.count, id: \.self) { s in
@@ -1299,9 +1296,6 @@ struct WSSidebar: View {
                 .frame(width: g.size.width, alignment: .leading)
                 .clipped()
             }
-            #if WORKSPACESPRO
-            WSMiniPlayer(model: model, actions: actions)
-            #endif
             switcher.padding(.bottom, 12)
         }
         .padding(.horizontal, 10)
