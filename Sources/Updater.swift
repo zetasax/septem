@@ -10,6 +10,10 @@ final class Updater {
     static let installCommand = "curl -fsSL https://raw.githubusercontent.com/\(repo)/main/install.sh | bash"
 
     var onAvailable: ((String) -> Void)?
+    /// Avvisi durante una reinstallazione (li mostra il notch).
+    var onStatus: ((String, String) -> Void)?
+    private var watch: Timer?
+    private var announcedCompile = false
     private(set) var latest: String?
 
     var current: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
@@ -88,19 +92,51 @@ final class Updater {
         }
         if setup { command = command.replacingOccurrences(of: "| bash", with: "| SEPTEM_SETUP=1 bash").replacingOccurrences(of: "| SEPTEM_REF=", with: "| SEPTEM_SETUP=1 SEPTEM_REF=") }
         p.arguments = ["-c", "nohup bash -c '\(command)' > \"\(log)\" 2>&1 &"]
+        try? FileManager.default.removeItem(atPath: log)
         do { try p.run() } catch {
             let a = NSAlert(); a.messageText = "Aggiornamento non riuscito"; a.informativeText = error.localizedDescription; a.runModal()
             return
         }
-        // Se dopo 4 minuti Septem è ancora qui, la compilazione non è andata: mostro l'errore.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 240) {
-            let tail = (try? String(contentsOfFile: log, encoding: .utf8))?.split(separator: "\n").suffix(8).joined(separator: "\n") ?? ""
-            guard tail.contains("❌") || tail.lowercased().contains("error") else { return }
-            NSApp.activate()
-            let a = NSAlert()
-            a.messageText = "L'aggiornamento non è andato a buon fine"
-            a.informativeText = tail
-            a.runModal()
+        onStatus?(setup ? "Apro l'installer di Septem…" : "Reinstallo Septem…", "Circa un minuto: poi si riapre da solo")
+        // Seguo il registro: se qualcosa va storto lo dico subito (prima Septem restava zitto per 4 minuti).
+        watch?.invalidate()
+        let started = Date()
+        announcedCompile = false
+        watch = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] t in
+            MainActor.assumeIsolated {
+                let text = (try? String(contentsOfFile: log, encoding: .utf8)) ?? ""
+                let lines = text.split(separator: "\n").map(String.init)
+                if self?.announcedCompile == false, text.contains("Compilo") {
+                    self?.announcedCompile = true
+                    self?.onStatus?("Compilo Septem…", "Con i moduli che hai scelto")
+                }
+                let bad = lines.filter { $0.contains("error:") || $0.contains("❌") || $0.contains("curl:") }
+                if !bad.isEmpty {
+                    t.invalidate()
+                    self?.showFailure(Array(bad.prefix(10)), log: log)
+                } else if text.contains("Annullat") || Date().timeIntervalSince(started) > 480 {
+                    t.invalidate()
+                }
+            }
+        }
+    }
+
+    private func showFailure(_ lines: [String], log: String) {
+        NSApp.activate()
+        let a = NSAlert()
+        a.messageText = "La reinstallazione non è andata a buon fine"
+        a.informativeText = "Septem resta com'era. Ecco l'errore:\n\n" + lines.joined(separator: "\n")
+        a.addButton(withTitle: "OK")
+        a.addButton(withTitle: "Apri il registro")
+        if a.runModal() == .alertSecondButtonReturn { NSWorkspace.shared.open(URL(fileURLWithPath: log)) }
+    }
+
+    /// Il registro dell'ultima installazione (Impostazioni › Personalizza).
+    static func openLog() {
+        let url = Storage.url("update.log")
+        if FileManager.default.fileExists(atPath: url.path) { NSWorkspace.shared.open(url) }
+        else {
+            let a = NSAlert(); a.messageText = "Nessuna installazione ancora"; a.runModal()
         }
     }
 }

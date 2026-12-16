@@ -507,6 +507,7 @@ struct CustomizeSettings: View {
                 Button("Riapri l'installer di Septem…") { Updater.shared.reinstall(setup: true) }
                     .help("Riscarica Septem e apre la finestra per scegliere moduli e colori")
                 Spacer()
+                Button("Registro dell'ultima installazione") { Updater.openLog() }.buttonStyle(.link)
             }
             if changed {
                 HStack {

@@ -110,7 +110,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Updater.shared.onAvailable = { [weak self] v in
             self?.notch.showPeek(.message("È uscito Septem \(v) ✨", "🎓 › Aggiorna Septem: i tuoi dati restano"), duration: 5)
         }
+        Updater.shared.onStatus = { [weak self] title, subtitle in
+            self?.notch.showPeek(.message(title, subtitle), duration: 4)
+        }
         Updater.shared.start()
+        #if !MCP
+        Self.removeStaleMCP()
+        #endif
 
         // Primo avvio di chi scarica Septem: orario vuoto → lo accompagno nelle impostazioni.
         if Feature.orario.installed && schedule.timetable.entries.isEmpty && !UserDefaults.standard.bool(forKey: "welcomeShown") {
@@ -121,6 +127,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             notch.showPeek(cur.kind == .breakTime ? .breakTime(cur) : .lesson(cur))
         } else {
             notch.showPeek(.message("Septem è attivo ✨", "Passa il mouse sul notch"), duration: 2.4)
+        }
+    }
+
+    /// Se il modulo MCP è stato tolto, lo tolgo anche dalla configurazione dell'app Claude
+    /// (sennò Claude continuerebbe ad avviare Septem in sottofondo).
+    static func removeStaleMCP() {
+        let url = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/Claude/claude_desktop_config.json")
+        guard let d = try? Data(contentsOf: url),
+              var cfg = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any],
+              var servers = cfg["mcpServers"] as? [String: Any], servers["septem"] != nil else { return }
+        servers["septem"] = nil
+        cfg["mcpServers"] = servers
+        if let out = try? JSONSerialization.data(withJSONObject: cfg, options: [.prettyPrinted, .sortedKeys]) {
+            try? out.write(to: url, options: .atomic)
         }
     }
 
