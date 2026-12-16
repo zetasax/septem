@@ -29,11 +29,8 @@ struct ClaudeGlyph: View {
 
 struct ClaudeTab: View {
     @ObservedObject var claude: ClaudeMonitor
-    @AppStorage("claudeMode") private var mode = ""          // "" = da scegliere · "local" · "mcp"
     private let connectedState = State<Bool>(initialValue: ClaudeConnector.isConnected)
     private var connected: Bool { get { connectedState.wrappedValue } nonmutating set { connectedState.wrappedValue = newValue } }
-    private let workingState = State<Bool>(initialValue: false)
-    private var connecting: Bool { get { workingState.wrappedValue } nonmutating set { workingState.wrappedValue = newValue } }
     private let messageState = State<String?>(initialValue: nil)
     private var message: String? { get { messageState.wrappedValue } nonmutating set { messageState.wrappedValue = newValue } }
 
@@ -146,13 +143,10 @@ struct ClaudeTab: View {
                 if connected {
                     Image(systemName: "link").font(.system(size: 10, weight: .bold)).foregroundStyle(.green)
                         .help("Septem MCP collegato")
-                } else {
-                    pill(connecting ? "Collego…" : "Collega MCP") { connect() }
-                        .help("Fai vedere a Septem anche le task di Claude nel cloud")
                 }
                 pill("Apri") { claude.openClaude() }
             }
-            if let message { Text(message).font(.system(size: 9)).foregroundStyle(.yellow.opacity(0.9)).lineLimit(2) }
+
         }
     }
 
@@ -171,28 +165,23 @@ struct ClaudeTab: View {
 
     // MARK: Vuoto
 
-    @ViewBuilder private var empty: some View {
-        if mode.isEmpty && !connected {
-            chooser
-        } else {
+    private var empty: some View {
+        Group {
             HStack(spacing: 18) {
                 ClaudeGlyph(size: 44)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
                         Text(claude.running ? "Claude è aperto" : "Claude è sul Mac").font(.system(size: 15, weight: .semibold))
-                        Text(connected ? "MCP COLLEGATO" : "SOLO QUESTO MAC").font(.system(size: 8, weight: .heavy)).tracking(0.6)
+                        Text("AUTOMATICO").font(.system(size: 8, weight: .heavy)).tracking(0.6)
                             .padding(.horizontal, 6).padding(.vertical, 2)
-                            .background(Capsule().fill(connected ? Color.green.opacity(0.25) : Color.white.opacity(0.1)))
-                            .foregroundStyle(connected ? Color.green : .white.opacity(0.6))
+                            .background(Capsule().fill(Color.white.opacity(0.1)))
+                            .foregroundStyle(.white.opacity(0.6))
                     }
-                    Text(connected
-                         ? "Qui vedi le task di Claude, anche quelle nel cloud: a che passaggio sono e quando hanno bisogno di te."
-                         : "Qui vedi le task Code o Cowork che girano su questo Mac: passaggi, token usati e quando hanno bisogno di te.")
+                    Text("Quando Claude lavora, anche nel cloud, qui parte il timer e ti avviso quando ha finito. Per le task sul Mac vedi anche passaggi e token. Zero token.")
                         .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5)).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 10) {
                         Text("Oggi: \(Fmt.tokens(claude.today.tokens)) token").font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.7))
                         pill(claude.running ? "Vai a Claude" : "Apri Claude") { claude.openClaude() }
-                        if !connected { pill("Collega MCP", primary: false) { mode = ""; connect() } }
                     }
                     .padding(.top, 4)
                     if let message { Text(message).font(.system(size: 10)).foregroundStyle(.yellow.opacity(0.9)).lineLimit(2) }
@@ -201,47 +190,6 @@ struct ClaudeTab: View {
             }
             .frame(maxHeight: .infinity)
         }
-    }
-
-    /// Prima volta: scegli come collegare Claude al notch.
-    private var chooser: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                ClaudeGlyph(size: 26)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Claude nel notch").font(.system(size: 14, weight: .semibold))
-                    Text("Scegli cosa vuoi vedere qui").font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
-                }
-            }
-            HStack(spacing: 10) {
-                option(title: "Solo questo Mac", text: "Le task Code e Cowork che girano sul computer, con i token. Niente da installare.",
-                       symbol: "laptopcomputer", primary: false) { mode = "local" }
-                option(title: connecting ? "Collego…" : "Collega MCP", text: "Anche le task nel cloud. Septem si aggiunge a Claude e lo riapre: niente password.",
-                       symbol: "link", primary: true) { connect() }
-            }
-            if let message { Text(message).font(.system(size: 10)).foregroundStyle(.yellow.opacity(0.9)).lineLimit(2) }
-        }
-        .frame(maxHeight: .infinity, alignment: .top)
-    }
-
-    private func option(title: String, text: String, symbol: String, primary: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
-                    Text(title).font(.system(size: 12, weight: .semibold))
-                }
-                Text(text).font(.system(size: 10)).opacity(0.6).fixedSize(horizontal: false, vertical: true)
-                    .multilineTextAlignment(.leading)
-            }
-            .foregroundStyle(primary ? Color.black : Color.white)
-            .padding(10)
-            .frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(primary ? Color.white : Color.white.opacity(0.08)))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(connecting)
     }
 
     private func pill(_ title: String, primary: Bool = false, action: @escaping () -> Void) -> some View {
@@ -253,16 +201,6 @@ struct ClaudeTab: View {
         .buttonStyle(.plain)
     }
 
-    private func connect() {
-        connecting = true
-        message = nil
-        ClaudeConnector.connectAndRestart { error in
-            connecting = false
-            connected = ClaudeConnector.isConnected
-            if connected { mode = "mcp" }
-            message = error ?? (connected ? nil : "Collegamento non riuscito.")
-        }
-    }
 
     // MARK: Testi
 
