@@ -25,6 +25,8 @@ final class ClaudeActivity {
     private var hot = 0
     private var cold = 0
     private var smooth = 0.0
+    /// Claude è aperto ma fermo da un po': controllo ogni 8 secondi invece di 3 (meno batteria).
+    private var slow = false
     private lazy var timebase: (Double) = {
         var tb = mach_timebase_info_data_t()
         mach_timebase_info(&tb)
@@ -43,12 +45,7 @@ final class ClaudeActivity {
         if running && UserDefaults.standard.bool(forKey: Prefs.claudeDetect) {
             guard timer == nil else { return }
             pids = []; pidsAt = .distantPast; lastCPU = 0; hot = 0; cold = 0; smooth = 0
-            let t = Timer(timeInterval: 3, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.tick() }
-            }
-            t.tolerance = 1
-            RunLoop.main.add(t, forMode: .common)
-            timer = t
+            setInterval(3)
             probeStart()
         } else {
             timer?.invalidate()
@@ -58,9 +55,20 @@ final class ClaudeActivity {
         }
     }
 
+    private func setInterval(_ seconds: TimeInterval) {
+        timer?.invalidate()
+        let t = Timer(timeInterval: seconds, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+        t.tolerance = seconds / 3
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+        slow = seconds > 3
+    }
+
     private func tick() {
         let now = Date()
-        if now.timeIntervalSince(pidsAt) > 20 || pids.isEmpty {
+        if now.timeIntervalSince(pidsAt) > (slow ? 60 : 20) || pids.isEmpty {
             pids = Self.claudePIDs()
             pidsAt = now
         }
@@ -88,6 +96,12 @@ final class ClaudeActivity {
             onChange?(true, since, nil)
         } else if working && cold >= coldNeeded {
             finish(at: now.addingTimeInterval(-Double(coldNeeded) * 3))
+        }
+        // Calma da circa un minuto: rallento. Appena la CPU di Claude risale torno a 3 secondi.
+        if !working && !slow && cold >= 20 {
+            setInterval(8)
+        } else if slow && smooth > Self.threshold * 0.6 {
+            setInterval(3)
         }
         probeLog(pct: pct, front: front, idle: idle)
     }
