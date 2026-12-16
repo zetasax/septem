@@ -44,14 +44,25 @@ final class Updater: ObservableObject {
             UserDefaults.standard.removeObject(forKey: "updater.from")
             if from != current {
                 pendingVersion = nil
-                let v = current
-                DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
-                    self?.onStatus?("Septem aggiornato alla \(v) ✨", "I tuoi dati sono tutti qui")
-                }
+                showWhatsNew()
             }
         }
         scheduleCheck(first: true)
         if pendingVersion != nil { startIdleWatch() }
+    }
+
+    /// Dopo un aggiornamento: la novità principale nel notch (la prima voce delle note di rilascio).
+    private func showWhatsNew() {
+        let v = current
+        let task: Task<Void, Never> = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            guard let self else { return }
+            _ = await self.check(notify: false)
+            var line = self.notes.first ?? "I tuoi dati sono tutti qui"
+            if let colon = line.firstIndex(of: ":") { line = String(line[..<colon]) }
+            self.onStatus?("Septem aggiornato alla \(v) ✨", line)
+        }
+        _ = task
     }
 
     /// Controllo ogni 6 ore (una richiesta piccola a GitHub): il primo 30 secondi dopo l'avvio se è passato abbastanza.
