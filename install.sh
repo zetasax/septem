@@ -76,7 +76,7 @@ if [ "${NEED_SETUP}" = "1" ] && [ -f "${SRC}/Installer/SeptemInstaller.swift" ];
   # Piano B: niente installer grafico, scelta veloce con una finestrella di macOS.
   echo "   (installer grafico non disponibile: scelta veloce)"
   grep -m3 "error:" "${TMP}/installer.log" || true
-  # (lo script AppleScript va in un file: la bash 3.2 del Mac non regge gli apostrofi dentro $( … ))
+  # Lo script AppleScript va in un file: la bash 3.2 del Mac non regge gli apostrofi dentro una sostituzione di comando.
   cat > "${TMP}/choose.applescript" <<'OSA'
 set opts to {"Studente IB  —  orario, compiti, ManageBac, archivio, Workspaces", "Developer  —  Claude nel notch, Septem MCP, Workspaces Pro"}
 set picked to choose from list opts with title "Septem" with prompt "Septem Core (notch, musica, statistiche) c'è sempre.
