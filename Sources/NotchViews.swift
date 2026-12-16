@@ -400,7 +400,7 @@ struct ExpandedView: View {
                         BatteryGlyph(level: battery.level, charging: battery.pluggedIn).scaleEffect(0.85)
                     }
                 }
-                if Pack.developer.installed {
+                if Pack.studente.installed || Pack.developer.installed {
                     Button { c.openWorkspaces() } label: {
                         Image(systemName: "rectangle.split.2x1.fill").font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(.white.opacity(0.55))

@@ -1,3 +1,5 @@
+// Workspaces fa parte dei pacchetti Studente IB e Developer: c'è se ne hai scelto almeno uno.
+#if STUDENTE || DEVELOPER
 import AppKit
 import SwiftUI
 import WebKit
@@ -1318,3 +1320,4 @@ struct WSStartPage: View {
         .environment(\.colorScheme, .dark)
     }
 }
+#endif

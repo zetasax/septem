@@ -43,7 +43,7 @@ Septem non è un'app gigante con tutto dentro. C'è un **Core** sempre incluso e
 | | Cosa c'è dentro |
 |---|---|
 | **Core** *(sempre)* | Notch con musica da qualsiasi app (Spotify, Apple Music, YouTube…), statistiche d'ascolto, musica sulla schermata di blocco, batteria, aggiornamenti |
-| 🎓 **Studente IB** | Orario e lezioni nel notch, avvisi di inizio lezione, compiti, scadenze di ManageBac, widget sulla scrivania, archivio degli appunti della scuola |
+| 🎓 **Studente IB** | Orario e lezioni nel notch, avvisi di inizio lezione, compiti, scadenze di ManageBac, widget sulla scrivania, archivio degli appunti della scuola, Workspaces |
 | 💻 **Developer** | Claude nel notch (timer, passaggi, avvisi, zero token), Workspaces, Septem MCP |
 
 Li cambi quando vuoi da **Impostazioni › Pacchetti**: Septem si riscarica con quelli scelti e si riapre da solo. I tuoi dati restano anche se togli un pacchetto: se lo rimetti ritrovi tutto. Agli aggiornamenti la scelta resta com'è.
@@ -79,7 +79,7 @@ Si entra con l'email della scuola e ogni archivio lo vede solo chi studia lì. F
 
 <p align="center"><img src="docs/archive.png" alt="L'archivio degli appunti" width="900"></p>
 
-### Workspaces · *Developer*
+### Workspaces · *Studente IB e Developer*
 Il browser di Septem, pensato per chi studia: **due mondi nella stessa finestra**. Da una parte la scuola (il documento dell'Extended Essay, ManageBac, le fonti della ricerca), dall'altra uno **spazio segreto** tutto tuo, con schede e accessi separati che non si vedono mai dall'altra parte.
 
 - **Ctrl+1** spazio principale, **Ctrl+2** spazio segreto, oppure scorri con **due dita** sulla barra laterale: passi da uno all'altro in un istante

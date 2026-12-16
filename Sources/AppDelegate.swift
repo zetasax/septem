@@ -18,7 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let archive = ArchiveWindowController()
     private var deadlinesWidget: DeadlinesWidgetController!
     #endif
-    #if DEVELOPER
+    #if STUDENTE || DEVELOPER
     private let workspaces = WorkspacesWindowController()
     #endif
     private var statusItem: NSStatusItem!
@@ -119,7 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Clicking the Dock icon while Septem is already running.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        #if DEVELOPER
+        #if STUDENTE || DEVELOPER
         if workspaces.isOpen { workspaces.show(); return false }
         #endif
         notch.showPeek(.message("Septem è già attivo ✨", "Passa il mouse sul notch · 🎓 nella barra dei menu"), duration: 3)
@@ -174,7 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if STUDENTE
         menu.addItem(item("Archivio della scuola…", #selector(openArchiveAction), "a"))
         #endif
-        #if DEVELOPER
+        #if STUDENTE || DEVELOPER
         menu.addItem(item("Workspaces…", #selector(openWorkspacesAction), "w"))
         #endif
         menu.addItem(item(Pack.studente.installed ? "Impostazioni e orario…" : "Impostazioni…", #selector(openSettingsAction), ","))
@@ -273,7 +273,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func openWorkspaces() {
-        #if DEVELOPER
+        #if STUDENTE || DEVELOPER
         notch.collapse()
         workspaces.show()
         #endif

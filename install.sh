@@ -4,8 +4,8 @@
 #   curl -fsSL https://raw.githubusercontent.com/zetasax/septem/main/install.sh | bash
 #
 # Septem = Core (notch, musica, widget, statistiche, schermata di blocco) + i pacchetti che scegli:
-#   studente   → orario e lezioni, compiti, scadenze ManageBac, archivio della scuola (IB)
-#   developer  → Claude nel notch, Workspaces, Septem MCP
+#   studente   → orario e lezioni, compiti, scadenze ManageBac, archivio della scuola (IB), Workspaces
+#   developer  → Claude nel notch, Septem MCP, Workspaces
 # Al primo avvio una finestrella ti chiede quali vuoi. Puoi anche sceglierli dal Terminale:
 #   curl -fsSL https://raw.githubusercontent.com/zetasax/septem/main/install.sh | SEPTEM_PACKS="developer" bash
 # Agli aggiornamenti la scelta resta (la cambi in Septem › Impostazioni › Pacchetti).
@@ -29,7 +29,7 @@ mkdir -p "${SUPPORT}"
 # ---- Quali pacchetti? ----
 ask_packs() {
   osascript <<'OSA' 2>/dev/null || echo "ERROR"
-set opts to {"Studente IB  —  orario, compiti, ManageBac, archivio della scuola", "Developer  —  Claude nel notch, Workspaces, Septem MCP"}
+set opts to {"Studente IB  —  orario, compiti, ManageBac, archivio, Workspaces", "Developer  —  Claude nel notch, Workspaces, Septem MCP"}
 set picked to choose from list opts with title "Septem" with prompt "Septem Core (notch, musica, widget, statistiche) c'è sempre.
 
 Quali pacchetti vuoi aggiungere? (⌘-clic per sceglierne più di uno, nessuno = solo Core)" default items opts OK button name "Installa" cancel button name "Annulla" with multiple selections allowed and empty selection allowed

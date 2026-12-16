@@ -20,8 +20,8 @@ enum Pack: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
-        case .studente: return "Orario e lezioni nel notch, compiti, scadenze di ManageBac, archivio della scuola"
-        case .developer: return "Claude nel notch (timer, passaggi, avvisi, zero token), Workspaces, Septem MCP"
+        case .studente: return "Orario e lezioni nel notch, compiti, scadenze di ManageBac, archivio della scuola, Workspaces"
+        case .developer: return "Claude nel notch (timer, passaggi, avvisi, zero token), Septem MCP, Workspaces"
         }
     }
 
