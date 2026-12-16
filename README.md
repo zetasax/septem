@@ -59,11 +59,12 @@ Si entra con l'email della scuola e ogni archivio lo vede solo chi studia lì. F
 <p align="center"><img src="docs/archive.png" alt="L'archivio degli appunti" width="900"></p>
 
 ### Workspaces
-Un mini-browser leggero con **due spazi nella stessa finestra**, come Arc: il principale e uno segreto, ognuno con le sue schede e i suoi accessi.
+Il browser di Septem, pensato per chi studia: **due mondi nella stessa finestra**. Da una parte la scuola (il documento dell'Extended Essay, ManageBac, le fonti della ricerca), dall'altra uno **spazio privato** tutto tuo, con schede e accessi separati che non si vedono mai dall'altra parte.
 
-- **Ctrl+1 / Ctrl+2**, oppure scorri con **due dita** sulla barra laterale, per cambiare spazio
-- **Trascina in alto** i siti da tenere (o **⌘D**), sotto restano le schede di oggi
-- **Cartelle** (⇧⌘N), siti **rinominabili**, "Pulisci" per chiudere le temporanee
+- **Ctrl+1** scuola, **Ctrl+2** spazio privato, oppure scorri con **due dita** sulla barra laterale: passi da uno all'altro in un istante
+- **Trascina in alto** i siti che usi sempre (o **⌘D**), sotto restano le schede di oggi
+- **Cartelle** per materia (⇧⌘N), siti **rinominabili**, "Pulisci" per chiudere le schede del giorno
+- Nello spazio privato il titolo della finestra non rivela niente, e i login restano separati
 - Le schede che non usi da un po' si addormentano: la batteria ringrazia
 
 <p align="center"><img src="docs/workspaces.png" alt="Workspaces" width="900"></p>

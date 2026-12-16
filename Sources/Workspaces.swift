@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 // MARK: - Workspaces
 //
-// Un mini-browser leggero in stile Arc: barra delle schede a sinistra e due spazi nella stessa finestra.
+// Un mini-browser leggero di Septem: barra delle schede a sinistra e due spazi nella stessa finestra.
 //  • Spazio 1: principale.  • Spazio 2: segreto, con schede e accessi tutti suoi.
 // Si cambia con Ctrl+1 / Ctrl+2, ⌘⌥← / ⌘⌥→, oppure scorrendo con due dita sulla barra laterale.
 // Usa il motore di Safari già presente in macOS; le schede che non guardi da tempo "si addormentano".
@@ -77,7 +77,7 @@ final class WSTab: ObservableObject, Identifiable {
     }
 }
 
-/// Cartella di schede salvate (come le cartelle di Arc).
+/// Cartella di schede salvate.
 @MainActor
 final class WSFolder: ObservableObject, Identifiable {
     let id: UUID
@@ -335,7 +335,7 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
 
     var isOpen: Bool { window?.isVisible == true || window?.isMiniaturized == true }
 
-    // Ogni spazio ha il suo "profilo": cookie e accessi separati (come i profili di Arc).
+    // Ogni spazio ha il suo "profilo": cookie e accessi separati.
     private func store(_ space: Int) -> WKWebsiteDataStore {
         if stores.isEmpty {
             var list: [WKWebsiteDataStore] = [.default()]
@@ -479,7 +479,7 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
 
     func close(_ t: WSTab) {
         let s = model.current
-        // Scheda salvata: come in Arc si "chiude" ma resta nella barra, pronta all'indirizzo salvato.
+        // Scheda salvata: si "chiude" ma resta nella barra, pronta all'indirizzo salvato.
         if let home = t.pinnedURL {
             t.sleep()
             t.url = home
@@ -511,7 +511,7 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
         model.move(t.id, to: t.pinnedURL == nil ? .pinned(before: nil) : .today(before: nil))
     }
 
-    /// Chiude tutte le temporanee dello spazio (come "Clear" di Arc).
+    /// Chiude tutte le temporanee dello spazio.
     func clearToday() {
         let s = model.current
         let wasTemp = model.tabs[s].contains { $0.id == model.selected[s] }
@@ -633,7 +633,7 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
         }
     }
 
-    // MARK: Due dita sulla barra laterale = cambio spazio (come Arc)
+    // MARK: Due dita sulla barra laterale = cambio spazio
 
     private func handleScroll(_ e: NSEvent) -> Bool {
         guard let window, e.window === window, let root, !model.sidebarHidden,
@@ -910,7 +910,7 @@ struct WSSidebar: View {
         .onChange(of: model.focusAddress) { _, _ in focus.wrappedValue = true }
     }
 
-    /// Ogni spazio ha la sua tinta, come in Arc: così sai sempre dove sei.
+    /// Ogni spazio ha la sua tinta: così sai sempre dove sei.
     private var spaceTint: some View {
         let progress = min(1, max(0, (CGFloat(model.current) - model.drag / WorkspacesWindowController.sidebarWidth)))
         return LinearGradient(colors: [Color(white: 0.06 + 0.05 * progress), Color(white: 0.02)], startPoint: .top, endPoint: .bottom)
