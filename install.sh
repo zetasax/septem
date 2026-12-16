@@ -76,7 +76,8 @@ if [ "${NEED_SETUP}" = "1" ] && [ -f "${SRC}/Installer/SeptemInstaller.swift" ];
   # Piano B: niente installer grafico, scelta veloce con una finestrella di macOS.
   echo "   (installer grafico non disponibile: scelta veloce)"
   grep -m3 "error:" "${TMP}/installer.log" || true
-  ANSWER="$(osascript <<'OSA' 2>/dev/null || echo "ERROR"
+  # (lo script AppleScript va in un file: la bash 3.2 del Mac non regge gli apostrofi dentro $( … ))
+  cat > "${TMP}/choose.applescript" <<'OSA'
 set opts to {"Studente IB  —  orario, compiti, ManageBac, archivio, Workspaces", "Developer  —  Claude nel notch, Septem MCP, Workspaces Pro"}
 set picked to choose from list opts with title "Septem" with prompt "Septem Core (notch, musica, statistiche) c'è sempre.
 
@@ -85,7 +86,7 @@ if picked is false then return "CANCEL"
 set AppleScript's text item delimiters to "|"
 return picked as text
 OSA
-)"
+  ANSWER="$(osascript "${TMP}/choose.applescript" 2>/dev/null || echo "ERROR")"
   if [ "${ANSWER}" = "CANCEL" ]; then echo "Installazione annullata."; exit 0; fi
   if [ "${ANSWER}" = "ERROR" ]; then
     echo "tutto" > "${CHOICE}"
