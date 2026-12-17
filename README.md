@@ -1,162 +1,95 @@
+<p align="center"><b>English</b> · <a href="README.it.md">Italiano</a></p>
+
 <p align="center"><img src="docs/banner.png" alt="Septem — the notch app for IB students"></p>
 
+<h3 align="center">Your MacBook's notch, finally useful.</h3>
+
 <p align="center">
-  <b>Orario, ManageBac, musica e gli appunti della tua scuola, nel notch del Mac.</b><br>
-  Leggera, in bianco e nero. Funziona anche sui Mac della scuola, senza password da amministratore.
+  Music from any app, your class timetable with a live countdown, ManageBac deadlines, a Pomodoro-style focus timer,<br>
+  Claude and GitHub Actions status, all living in the notch. Free, light on battery, black &amp; white.<br>
+  <b>Installs on school-managed Macs too: no admin password, nothing outside your user folder.</b>
 </p>
 
 <p align="center">
-  <a href="#installazione">Installa</a> ·
-  <a href="#moduli-e-colori">Moduli</a> ·
-  <a href="#cosa-fa">Cosa fa</a> ·
-  <a href="#aggiornare">Aggiorna</a> ·
-  <a href="https://septemib.it">Archivio online</a>
+  <a href="https://github.com/zetasax/septem/releases/latest"><img src="https://img.shields.io/github/v/release/zetasax/septem?label=version&color=000000" alt="Latest version"></a>
+  <img src="https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white" alt="macOS 14+">
+  <img src="https://img.shields.io/badge/price-free-000000" alt="Free">
+  <img src="https://img.shields.io/badge/admin%20password-not%20needed-000000" alt="No admin password">
+  <a href="https://github.com/zetasax/septem/stargazers"><img src="https://img.shields.io/github/stars/zetasax/septem?style=flat&color=000000" alt="Stars"></a>
 </p>
+
+<p align="center"><img src="docs/demo.gif" alt="Septem's notch: music, timetable, deadlines and your own colours" width="720"></p>
+
+<p align="center">
+  <a href="#install">Install</a> · <a href="#what-it-does">Features</a> · <a href="#modules">Modules</a> · <a href="https://septemib.it">Website</a> · <a href="https://www.instagram.com/septem.app/">Instagram</a>
+</p>
+
+> **If Septem makes your day a little easier, please ⭐ star the repo.** It's the only way other students find it.
 
 ---
 
-## Installazione
+## Install
 
-Apri **Terminale** (⌘ Spazio → scrivi "Terminale"), incolla questa riga e premi Invio:
+Open **Terminal** (⌘ Space → "Terminal"), paste this line and press Return:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/zetasax/septem/main/install.sh | bash
 ```
 
-Si apre l'installer di Septem: scegli cosa vuoi e i tuoi colori (sotto spiega tutto). In circa un minuto Septem si compila, si installa nella **tua** cartella Applicazioni (`~/Applications`) e si apre da solo. Niente password, niente impostazioni di sistema toccate.
+The Septem installer opens: pick **Student**, **Developer** or **Customise** and your two colours. In about a minute Septem builds itself, installs into *your* Applications folder (`~/Applications`) and launches. No password, no system settings touched.
 
-> La prima volta macOS potrebbe chiederti di installare gli *strumenti di sviluppo* (servono per compilare): accetta e rilancia la riga. Se la tua scuola li blocca, chiedi all'IT.
+> The first time, macOS may ask to install the *developer tools* (needed to build). Accept and run the line again.
 
-**Al primo avvio**, se hai scelto *Studente IB*, l'orario è vuoto e si aprono le Impostazioni:
+Updates install themselves: a small prompt under the notch lets you choose **Update now** or **Later** (it then updates while you're away from the Mac).
 
-1. **Materie** → *Aggiungi materia IB* e scegli le tue (colori e icone sono già pronti).
-2. **Ore** → controlla gli orari delle ore della tua scuola.
-3. **Orario** → metti ogni lezione nella sua casella.
-4. *(facoltativo)* **ManageBac** → in ManageBac: Calendario › *Iscriviti* › copia il link e incollalo.
+> 🇮🇹 The app's interface is currently in **Italian**. An English version is on the way: [open an issue](https://github.com/zetasax/septem/issues) if you want to help translate.
 
----
+## What it does
 
-## Moduli e colori
+| | |
+|---|---|
+| **♪ Music, any app** | Spotify, Apple Music, YouTube in Safari or Chrome, podcasts: cover art, controls and a live equaliser in the notch, on a widget and on the lock screen. Listening stats too. |
+| **◷ Timetable** | Your current class and a countdown to the end of the lesson, right beside the camera. A heads-up 5 minutes before the next one. IB subjects with colours and icons ready to go. |
+| **✓ ManageBac** | Paste your calendar link once: summatives, formatives and deadlines arrive by themselves, on the notch, the desktop and the lock screen. |
+| **⏱ Focus** | 25 minutes of focus, 5 of break, a long break every 4 rounds. Time left sits on the sides of the notch; start it from any app with **⌃⌥F**. Minutes studied today and this week. |
+| **📆 Exam countdown** | "IB exams in 127 days", whenever you're not in class. |
+| **✳ Claude in the notch** | Knows when Claude is working (even in the cloud, **zero tokens**), shows steps and files touched, tells you when it's done or waiting for you. |
+| **GitHub in the notch** | Recent repos, GitHub Actions status and notifications. The notch tells you when a build finishes. |
+| **Workspaces** | A light browser with separate *School* and *Private* spaces, and a Pro mode with spaces, a command bar, split view and more. |
+| **🎨 Your colours** | Black & white by default, or your own two colours across notch, widgets and windows. The notch itself always stays black, like the camera. |
 
-Septem non è un'app gigante con tutto dentro. C'è un **Core** sempre incluso e poi aggiungi solo le funzioni che ti servono: il codice delle altre non finisce neanche sul tuo Mac, quindi l'app resta piccola e leggera.
+<p align="center"><img src="docs/notch.png" alt="The notch closed, a heads-up and the notch open" width="900"></p>
+<p align="center"><img src="docs/claude.png" alt="Claude in the notch" width="900"></p>
 
-La prima volta si apre l'**installer di Septem**: scegli **Studente IB**, **Developer** oppure **Personalizza** (accendi le funzioni una per una). Mentre scegli ti dice quanto peserà l'app e quanta batteria userà. Poi scegli i tuoi **due colori**: valgono per finestre, pulsanti e widget (il notch resta sempre nero, così sembra parte della fotocamera).
+## Modules
 
-| Modulo | Cosa fa | Studente IB | Developer |
-|---|---|:-:|:-:|
-| **Core** | Notch con musica da qualsiasi app, statistiche, musica sul blocco schermo, batteria, aggiornamenti | ✓ | ✓ |
-| Orario e lezioni | Lezione in corso e countdown nel notch, avvisi, widget orario | ✓ | |
-| Compiti | Lista dei compiti nel notch | ✓ | |
-| Focus | Timer di studio nel notch: concentrazione, pause e minuti studiati oggi | ✓ | |
-| ManageBac | Scadenze automatiche, widget scadenze, prossima scadenza sul blocco | ✓ | |
-| Archivio | Appunti e foto della tua scuola su septemib.it | ✓ | |
-| Workspaces | Browser leggero con due pagine: Normale e Privata | ✓ | ✓ |
-| Workspaces Pro | Spazi, preferiti, barra comandi, schermo diviso, anteprime, ritocchi, finestrina | | ✓ |
-| Claude nel notch | Timer, passaggi e avvisi quando Claude lavora (zero token) | | ✓ |
-| Septem MCP | Claude aggiorna il notch anche quando lavora nel cloud | | ✓ |
-| GitHub nel notch | Repository recenti, build delle Actions e notifiche, avviso quando una build finisce | | ✓ |
+Septem isn't one giant app. A small **Core** is always there and you add only what you need: the code of the other modules never even lands on your Mac, so the app stays tiny. While you choose, the installer shows how big the app will be and how much battery it will use.
 
-Cambi moduli e colori quando vuoi da **Impostazioni › Personalizza** (o riapri l'installer da lì). I tuoi dati restano anche se togli un modulo: se lo rimetti ritrovi tutto. Agli aggiornamenti la scelta resta com'è.
+| Module | Student | Developer |
+|---|:-:|:-:|
+| Core: music, stats, lock screen, battery, updates | ✓ | ✓ |
+| Timetable & lessons, Tasks, Focus, ManageBac, School archive | ✓ | |
+| Workspaces | ✓ | ✓ |
+| Workspaces Pro, Claude, Septem MCP, GitHub | | ✓ |
 
-Dal Terminale, senza finestra (preset o moduli singoli):
+Change modules and colours any time from **Settings › Customise**. Your data stays put when you remove a module.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/zetasax/septem/main/install.sh | SEPTEM_PACKS="orario compiti claude" bash
-```
+## FAQ
 
----
+**Is it safe?** All the code is here to read. Septem asks for no password, changes no system settings and installs nothing outside your user folder. It only checks GitHub for updates every 6 hours.
 
-## Cosa fa
+**Battery?** Septem sleeps until something happens: no constant polling. The installer shows the impact of each module before you install it.
 
-### Il notch, vivo · *Core*
-Chiuso, mostra il countdown della lezione ai lati della fotocamera. Quando cambia ora ti avvisa da solo. Passaci sopra con il mouse e si apre: lezione in corso, prossime ore, compiti, musica, statistiche.
+**Windows?** The app is Mac-only (it needs the notch). The school archive works in any browser at [septemib.it](https://septemib.it).
 
-<p align="center"><img src="docs/notch.png" alt="Il notch chiuso, l'avviso e il notch aperto" width="900"></p>
+**Can I contribute?** Yes, pull requests are welcome. Build with `bash build.sh` (only `swiftc`, no Xcode). Core lives in `Sources/`, each module in `Packs/<Name>/`; `bash scripts/check-packs.sh` checks every combination.
 
-### ManageBac senza fatica · *Studente IB*
-Incolli una volta il link del calendario e summative, formative e scadenze arrivano da sole, ognuna col colore della sua materia. Niente compiti da ricopiare.
-
-### Widget e schermata di blocco
-L'orario del giorno e le scadenze vivono sulla scrivania, dietro le finestre. Tocca la ★ per segnare quello che non puoi dimenticare: sulla schermata di blocco la vedi per prima, con le frecce per scorrere le altre.
-
-<p align="center"><img src="docs/widgets.png" alt="Widget orario e scadenze" width="900"></p>
-<p align="center"><img src="docs/lock.png" alt="Scadenza e musica sulla schermata di blocco" width="640"></p>
-
-### L'archivio della scuola · *Studente IB*
-Gli appunti dei ragazzi più grandi, divisi per **materia**, **classe** (MYP 1 → DP 2) e **raccolte** per argomento. Premi 👍 su quelli utili e salgono in cima. Non trovi qualcosa? Chiedilo nella **bacheca delle richieste**: chi ce l'ha lo carica per te.
-
-Si entra con l'email della scuola e ogni archivio lo vede solo chi studia lì. Funziona anche da Windows o da telefono su **[septemib.it](https://septemib.it)**.
-
-<p align="center"><img src="docs/archive.png" alt="L'archivio degli appunti" width="900"></p>
-
-### Workspaces · *Studente IB e Developer*
-Il browser di Septem: **due pagine nella stessa finestra**. Da una parte la scuola (il documento dell'Extended Essay, ManageBac, le fonti della ricerca), dall'altra una pagina **Privata** tutta tua, con schede e accessi separati che non si vedono mai dall'altra parte.
-
-- **Ctrl+1** Normale, **Ctrl+2** Privata, oppure scorri con **due dita** sulla barra laterale
-- **Trascina in alto** i siti che usi sempre (o **⌘D**), sotto restano le schede di oggi; **cartelle** per materia (⇧⌘N), siti **rinominabili**
-- Le icone vere dei siti, anche nelle schede addormentate
-- Nella pagina Privata il titolo della finestra non rivela niente
-- Le schede che non usi da un po' si addormentano: la batteria ringrazia
-
-**Workspaces Pro** *(Developer)* lo trasforma in un browser completo, con la barra laterale al posto delle schede:
-
-- **Spazi illimitati**, ognuno con icona, **tema a gradiente** (fino a 3 colori, intensità, grana, chiaro/scuro) e accessi separati se vuoi · Ctrl+1…9, ⌘⌥←/→ o due dita sulla barra
-- **Preferiti** in alto (fino a 12, con i badge dei non letti), **salvate** con cartelle e "/" per tornare all'indirizzo salvato, **Oggi** con le più recenti in alto
-- **Archivio automatico** di Oggi dopo 12 ore, 24 ore, 7 o 30 giorni (le schede che suonano restano) · ⇧⌘K pulisce, ⇧⌘T riapre
-- **Barra comandi**: ⌘T nuova scheda, ⌘L cambia indirizzo (Invio = ricarica), passa alle schede già aperte, cronologia, archivio, oltre 40 comandi, "/ " solo comandi, `yt` `gh` `w`… + Tab per cercare in un sito
-- **Selettore ⌃Tab** con le anteprime delle 5 schede recenti
-- **Schermo diviso** fino a 4 pagine (⌥clic, ⌃⇧=), affiancate o una sopra l'altra, una riga sola nella barra
-- **Sbircia**: Shift-clic su un link (o i link dei preferiti verso altri siti) apre una pagina sopra; ⌘O la trasforma in scheda
-- **Finestrella** da qualsiasi app con ⌥⌘N, "Apri in" per spostarla in uno spazio
-- **Ritocchi** per sito: tinta, saturazione, contrasto, inverti, carattere, dimensione, **Zap** per far sparire elementi, CSS e JS tuoi
-- **Controlli del sito**, **trova nella pagina** (⌘F), **cattura** (⇧⌘2), **Raccolta** (archivio, download, catture, ritocchi, spazi · ⇧⌘L)
-- **Mini player** con Picture in Picture, **modalità sviluppo** automatica su localhost (Inspector da Safari › Sviluppo), barra larga a piacere
-
-<p align="center"><img src="docs/workspaces.png" alt="Workspaces" width="900"></p>
-
-### Focus · *Studente IB*
-Un timer di studio che vive nel notch: **25 minuti di concentrazione e 5 di pausa**, con una pausa lunga ogni 4 giri (i tempi li scegli tu in Impostazioni › Focus). Mentre gira, ai lati del notch vedi quanto manca; a fine giro il notch ti avvisa. Nella scheda trovi i minuti studiati oggi e una barretta per ogni giorno della settimana. Si avvia anche con **⌃⌥F** da qualsiasi app o dal menu di Septem, e se vuoi mette in pausa la musica. Septem si sveglia una volta al minuto, solo mentre il timer gira.
-
-### Claude nel notch · *Developer*
-Se usi l'app **Claude**, il notch capisce **da solo** quando sta lavorando (anche nel cloud, **zero token**: guarda solo l'attività dell'app) e ti avvisa quando ha finito. Per le task che girano sul Mac ti mostra anche a che passaggio sono, la lista dei passaggi, i file toccati e un grafico dell'attività. Quando ha finito o ti aspetta, te lo dice. La scheda compare solo mentre Claude è aperto e funziona da sola, senza installare niente.
-
-*(Facoltativo)* In Impostazioni › Claude puoi collegare il **Septem MCP**: Claude ti mostra anche i passaggi delle task nel cloud e può leggere il tuo orario e le scadenze di ManageBac, aggiungerti un compito o lasciarti un promemoria nel notch.
-
-<p align="center"><img src="docs/claude.png" alt="Claude nel notch" width="900"></p>
-
-### GitHub nel notch · *Developer*
-Scrivi il tuo nome utente in **Impostazioni › GitHub** e nel notch compare una scheda con i repository che hai toccato di recente, lo stato dell'ultima build delle **GitHub Actions** (in corso, riuscita, fallita) e quanto è durata. Quando una build che stava girando finisce, il notch te lo dice. Con un token *(facoltativo, salvato nel Portachiavi)* vedi anche le notifiche non lette e i repository privati. Consuma pochissimo: una richiesta ogni 5 minuti (ogni 45 secondi solo mentre una build gira), e se non è cambiato niente GitHub non manda dati.
-
-
-### E poi
-- **Qualsiasi musica o video**: Spotify, Apple Music, YouTube in Safari o Chrome, podcast… copertina, play/pausa e brano successivo nel notch, nel widget e sulla schermata di blocco
-- Statistiche di ascolto (anche per materia: cosa ascolti in Matematica?)
-- **Compiti** veloci dal notch, **batteria**, feedback aptico
-- **Consuma pochissimo**: niente controlli continui, si sveglia solo quando succede qualcosa
-
----
-
-## Aggiornare
-
-Quando esce una versione nuova compare una finestrella sotto il notch: **Aggiorna ora** la installa in circa un minuto, **Più tardi** la installa da sola quando non usi il Mac per qualche minuto. Dopo l'aggiornamento il notch ti dice cosa c'è di nuovo. Puoi fare tutto anche da **Impostazioni › Aggiornamenti** (lì c'è anche l'opzione per aggiornare sempre da solo) o dal menu di Septem → **Aggiorna Septem…**. Septem controlla ogni 6 ore con una richiesta piccolissima a GitHub.
-
-**I tuoi dati restano sempre**: orario, compiti, statistiche e impostazioni stanno in `~/Library/Application Support/Septem`, non dentro l'app.
-
-## Domande
-
-**È sicura?** Il codice è tutto qui, aperto. Septem non chiede password, non cambia impostazioni di sistema e non installa niente fuori dalla tua cartella utente.
-
-**Windows?** L'app è solo per Mac. L'archivio funziona da qualsiasi browser su [septemib.it](https://septemib.it).
-
-**La mia scuola non c'è nell'archivio.** Apri una [issue](https://github.com/zetasax/septem/issues) con il nome della scuola e il dominio email degli studenti.
-
-**Posso usare il codice per un'app mia?** No: Septem è gratis da usare e il codice è visibile, ma non si può copiare, ripubblicare o vendere. Dettagli nella [licenza](LICENSE).
-
-**Voglio contribuire.** Le pull request sono benvenute. Si compila con `bash build.sh`: serve solo `swiftc`, niente Xcode. Il Core sta in `Sources/`, ogni modulo in `Packs/<Nome>/` (compilato con `-D NOME` solo se scelto): `SEPTEM_PACKS="developer" bash build.sh` compila solo Core + Developer, `bash scripts/check-packs.sh` controlla tutte le combinazioni principali.
+**Can I reuse the code?** Septem is free to use and the source is public, but it's not open source: you can't republish or sell it. See the [license](LICENSE).
 
 ---
 
 <p align="center">
   <img src="docs/icon.png" width="64" alt=""><br>
-  <sub>Fatta da uno studente IB per gli studenti IB. © 2026 Septem: gratis per uso personale, tutti i diritti riservati.<br>Non affiliata all'International Baccalaureate Organization. Le immagini sono illustrazioni dell'interfaccia.</sub>
+  <b>Made by an IB student, for IB students.</b> If you like it, a ⭐ helps a lot.<br>
+  <sub>© 2026 Septem · free for personal use · not affiliated with the International Baccalaureate Organization or Apple. Images are interface illustrations.</sub>
 </p>
