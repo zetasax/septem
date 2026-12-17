@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import ServiceManagement
 
 struct SettingsView: View {
@@ -147,6 +148,7 @@ struct GeneralSettings: View {
                 LabeledContent("Dati salvati in", value: Storage.directory.path)
                     .font(.caption)
                 Button("Azzera statistiche musica…", role: .destructive) { confirmReset = true }
+                Button("Disinstalla Septem…", role: .destructive) { Uninstaller.ask() }
             }
         }
         .formStyle(.grouped)
@@ -688,6 +690,49 @@ struct ExamSettingsRows: View {
                 set: { date = $0.timeIntervalSince1970 }), displayedComponents: .date)
             TextField("Nome", text: $label)
             Text(ExamCountdown.text() ?? "La data è già passata").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+
+// MARK: - Disinstallazione (tutto nella cartella utente: niente password)
+
+@MainActor
+enum Uninstaller {
+    static func ask() {
+        NSApp.activate()
+        let a = NSAlert()
+        a.messageText = "Disinstallare Septem?"
+        a.informativeText = "Septem va nel Cestino e non si apre più al login. Se vuoi, cancello anche orario, compiti, statistiche e impostazioni: altrimenti restano, e se lo reinstalli ritrovi tutto."
+        a.alertStyle = .warning
+        a.addButton(withTitle: "Disinstalla e tieni i dati")
+        a.addButton(withTitle: "Disinstalla e cancella i dati")
+        a.addButton(withTitle: "Annulla")
+        switch a.runModal() {
+        case .alertFirstButtonReturn: run(removeData: false)
+        case .alertSecondButtonReturn: run(removeData: true)
+        default: return
+        }
+    }
+
+    private static func run(removeData: Bool) {
+        try? SMAppService.mainApp.unregister()
+        let fm = FileManager.default
+        var items: [URL] = [Bundle.main.bundleURL]
+        let home = fm.homeDirectoryForCurrentUser
+        // Il sorgente scaricato dall'installer (~/Library/Application Support/Septem/src o simili) sta con i dati.
+        if removeData { items.append(Storage.directory) }
+        // Septem MCP nell'app Claude: lo tolgo dalla configurazione se c'era.
+        let claudeConfig = home.appendingPathComponent("Library/Application Support/Claude/claude_desktop_config.json")
+        if let data = try? Data(contentsOf: claudeConfig),
+           var json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+           var servers = json["mcpServers"] as? [String: Any], servers["septem"] != nil {
+            servers["septem"] = nil
+            json["mcpServers"] = servers
+            if let out = try? JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted]) { try? out.write(to: claudeConfig) }
+        }
+        NSWorkspace.shared.recycle(items) { _, _ in
+            DispatchQueue.main.async { NSApp.terminate(nil) }
         }
     }
 }
