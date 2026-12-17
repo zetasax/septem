@@ -78,8 +78,8 @@ struct UpdatePromptView: View {
                 Image(systemName: "arrow.down.circle.fill")
                     .font(.system(size: 22, weight: .semibold))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("È uscito Septem \(version)").font(.system(size: 15, weight: .semibold))
-                    Text("Hai la \(current) · i tuoi dati restano").font(.system(size: 11)).foregroundStyle(.white.opacity(0.55))
+                    Text(L("È uscito Septem \(version)")).font(.system(size: 15, weight: .semibold))
+                    Text(L("Hai la \(current) · i tuoi dati restano")).font(.system(size: 11)).foregroundStyle(.white.opacity(0.55))
                 }
                 Spacer(minLength: 8)
                 Button(action: onClose) {
@@ -148,14 +148,14 @@ struct UpdateSettingsSection: View {
             LabeledContent("Versione installata", value: up.current)
             HStack {
                 if let v = available {
-                    Text("È uscita la \(v)").fontWeight(.semibold)
+                    Text(L("È uscita la \(v)")).fontWeight(.semibold)
                 } else if up.latest != nil {
                     Text("Hai l'ultima versione").foregroundStyle(.secondary)
                 } else {
                     Text("Non ho ancora controllato").foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(up.checking ? "Controllo…" : "Controlla ora") {
+                Button(up.checking ? "Controllo…" : L("Controlla ora")) {
                     Task { await Updater.shared.check(notify: false) }
                 }
                 .disabled(up.checking)
@@ -168,7 +168,7 @@ struct UpdateSettingsSection: View {
                     .font(.caption).foregroundStyle(.secondary)
                 }
                 HStack {
-                    Button("Aggiorna ora alla \(v)") { Updater.shared.updateNow() }
+                    Button(L("Aggiorna ora alla \(v)")) { Updater.shared.updateNow() }
                         .buttonStyle(.borderedProminent)
                     if up.pendingVersion == nil {
                         Button("Più tardi, fallo da solo") { Updater.shared.later() }

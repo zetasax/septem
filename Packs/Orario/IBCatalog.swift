@@ -44,9 +44,9 @@ enum IBCatalog {
     }
 
     static let groups: [IBGroup] = [
-        IBGroup(title: "Gruppo 1 · Lingua A", subjects: group1()),
-        IBGroup(title: "Gruppo 2 · Lingua acquisita", subjects: group2()),
-        IBGroup(title: "Gruppo 3 · Individui e società", subjects: [
+        IBGroup(title: L("Gruppo 1 · Lingua A"), subjects: group1()),
+        IBGroup(title: L("Gruppo 2 · Lingua acquisita"), subjects: group2()),
+        IBGroup(title: L("Gruppo 3 · Individui e società"), subjects: [
             IBSubject(name: "Business Management", symbol: "briefcase.fill", colorHex: "#FF9F43", levels: both),
             IBSubject(name: "Digital Society", symbol: "network", colorHex: "#64D2FF", levels: both),
             IBSubject(name: "Economics", symbol: "chart.line.uptrend.xyaxis", colorHex: "#F5A623", levels: both),
@@ -58,7 +58,7 @@ enum IBCatalog {
             IBSubject(name: "Social & Cultural Anthropology", symbol: "person.3.fill", colorHex: "#E07A5F", levels: both),
             IBSubject(name: "World Religions", symbol: "sparkles", colorHex: "#BFA2DB", levels: ["SL"]),
         ]),
-        IBGroup(title: "Gruppo 4 · Scienze", subjects: [
+        IBGroup(title: L("Gruppo 4 · Scienze"), subjects: [
             IBSubject(name: "Biology", symbol: "pawprint.fill", colorHex: "#34C759", levels: both),
             IBSubject(name: "Chemistry", symbol: "flask.fill", colorHex: "#30D5C8", levels: both),
             IBSubject(name: "Physics", symbol: "atom", colorHex: "#0A84FF", levels: both),
@@ -67,11 +67,11 @@ enum IBCatalog {
             IBSubject(name: "Sports, Exercise & Health Science", symbol: "figure.run", colorHex: "#FF6B35", levels: both),
             IBSubject(name: "ESS", symbol: "leaf.fill", colorHex: "#3DDC97", levels: both),
         ]),
-        IBGroup(title: "Gruppo 5 · Matematica", subjects: [
+        IBGroup(title: L("Gruppo 5 · Matematica"), subjects: [
             IBSubject(name: "Math AA", symbol: "function", colorHex: "#2EC4B6", levels: both),
             IBSubject(name: "Math AI", symbol: "chart.bar.xaxis", colorHex: "#3DDC97", levels: both),
         ]),
-        IBGroup(title: "Gruppo 6 · Arti", subjects: [
+        IBGroup(title: L("Gruppo 6 · Arti"), subjects: [
             IBSubject(name: "Visual Arts", symbol: "paintpalette.fill", colorHex: "#FF375F", levels: both),
             IBSubject(name: "Music", symbol: "music.note", colorHex: "#BF5AF2", levels: both),
             IBSubject(name: "Film", symbol: "film.fill", colorHex: "#FF9F0A", levels: both),

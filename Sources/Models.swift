@@ -5,8 +5,8 @@ enum EntryKind: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .lesson: return "Lezione"
-        case .breakTime: return "Pausa"
+        case .lesson: return L("Lezione")
+        case .breakTime: return L("Pausa")
         case .support: return "Supporto"
         }
     }
@@ -106,7 +106,7 @@ extension Timetable {
             let id = "\(stamp)-\(d)-\(slot.id)"
             if let en = entries[Timetable.key(d, slot.id)] {
                 if en.kind == .breakTime {
-                    let name = en.subject.isEmpty ? (slot.breakName.isEmpty ? "Pausa" : slot.breakName) : en.subject
+                    let name = en.subject.isEmpty ? (slot.breakName.isEmpty ? L("Pausa") : slot.breakName) : en.subject
                     out.append(Self.breakEvent(id: id, slot: slot.id, name: name, start: s, end: e))
                 } else {
                     let sub = subject(en.subject)
@@ -118,7 +118,7 @@ extension Timetable {
                 }
             } else if slot.isBreak {
                 out.append(Self.breakEvent(id: id, slot: slot.id,
-                                           name: slot.breakName.isEmpty ? "Pausa" : slot.breakName,
+                                           name: slot.breakName.isEmpty ? L("Pausa") : slot.breakName,
                                            start: s, end: e))
             }
         }
@@ -213,11 +213,11 @@ extension Timetable {
             Slot(id: "P1", label: "P1", start: m(8, 45), end: m(9, 35), isBreak: false, breakName: ""),
             Slot(id: "P2", label: "P2", start: m(9, 35), end: m(10, 25), isBreak: false, breakName: ""),
             Slot(id: "P3", label: "P3", start: m(10, 25), end: m(11, 10), isBreak: false, breakName: ""),
-            Slot(id: "BR", label: "BR", start: m(11, 10), end: m(11, 20), isBreak: true, breakName: "Ricreazione"),
+            Slot(id: "BR", label: "BR", start: m(11, 10), end: m(11, 20), isBreak: true, breakName: L("Ricreazione")),
             Slot(id: "P4", label: "P4", start: m(11, 20), end: m(12, 10), isBreak: false, breakName: ""),
             Slot(id: "P5", label: "P5", start: m(12, 10), end: m(13, 0), isBreak: false, breakName: ""),
             Slot(id: "P6", label: "P6", start: m(13, 0), end: m(13, 45), isBreak: false, breakName: ""),
-            Slot(id: "LU", label: "LU", start: m(13, 45), end: m(14, 15), isBreak: true, breakName: "Pausa pranzo"),
+            Slot(id: "LU", label: "LU", start: m(13, 45), end: m(14, 15), isBreak: true, breakName: L("Pausa pranzo")),
             Slot(id: "P7", label: "P7", start: m(14, 15), end: m(14, 55), isBreak: false, breakName: ""),
             Slot(id: "P8", label: "P8", start: m(14, 55), end: m(15, 35), isBreak: false, breakName: ""),
             Slot(id: "P9", label: "P9", start: m(15, 35), end: m(16, 15), isBreak: false, breakName: ""),

@@ -18,30 +18,117 @@ struct Module: Identifiable, Hashable {
     var requires: [String] = []
 }
 
-let coreKB = 3_400
-let modules: [Module] = [
-    Module(id: "orario", title: "Orario e lezioni", detail: "Lezione in corso e countdown nel notch, avvisi, widget orario", symbol: "calendar", group: "Scuola", kb: 260, energy: 0.4),
-    Module(id: "compiti", title: "Compiti", detail: "Lista dei compiti nel notch", symbol: "checklist", group: "Scuola", kb: 90, energy: 0),
-    Module(id: "focus", title: "Focus", detail: "Timer di studio nel notch, con pause e minuti studiati", symbol: "timer", group: "Scuola", kb: 120, energy: 0.05),
-    Module(id: "managebac", title: "ManageBac", detail: "Scadenze automatiche, widget e schermata di blocco", symbol: "tray.full.fill", group: "Scuola", kb: 520, energy: 0.3),
-    Module(id: "archivio", title: "Archivio della scuola", detail: "Appunti e foto della tua scuola su septemib.it", symbol: "books.vertical.fill", group: "Scuola", kb: 110, energy: 0),
-    Module(id: "workspaces", title: "Workspaces", detail: "Browser leggero con due pagine: Normale e Privata", symbol: "rectangle.split.2x1.fill", group: "Browser", kb: 980, energy: 0),
-    Module(id: "workspacespro", title: "Workspaces Pro", detail: "Spazi, preferiti, barra comandi, schermo diviso, anteprime, ritocchi", symbol: "square.stack.3d.up.fill", group: "Browser", kb: 1_300, energy: 0.3, requires: ["workspaces"]),
-    Module(id: "claude", title: "Claude nel notch", detail: "Timer, passaggi e avvisi quando Claude lavora (zero token)", symbol: "sparkles", group: "Sviluppo", kb: 650, energy: 1.0),
-    Module(id: "mcp", title: "Septem MCP", detail: "Claude aggiorna il notch anche quando lavora nel cloud", symbol: "point.3.connected.trianglepath.dotted", group: "Sviluppo", kb: 300, energy: 0.2, requires: ["claude"]),
-    Module(id: "github", title: "GitHub nel notch", detail: "Repository recenti, build delle Actions e notifiche", symbol: "arrow.triangle.branch", group: "Sviluppo", kb: 240, energy: 0.15),
+// MARK: - Lingua (italiano / English)
+
+var installerEnglish: Bool = !(Locale.preferredLanguages.first?.lowercased() ?? "it").hasPrefix("it")
+
+func T(_ s: String) -> String { installerEnglish ? (installerEN[s] ?? s) : s }
+
+/// Salva la lingua scelta anche per Septem, così l'app si apre già nella lingua giusta.
+func saveInstallerLanguage() {
+    let d = UserDefaults(suiteName: "local.personal.septem")
+    d?.set(installerEnglish ? "en" : "it", forKey: "lingua")
+    d?.set([installerEnglish ? "en" : "it"], forKey: "AppleLanguages")
+}
+
+let installerEN: [String: String] = [
+    "Orario e lezioni": "Timetable and lessons",
+    "Lezione in corso e countdown nel notch, avvisi, widget orario": "Current lesson and countdown in the notch, alerts, timetable widget",
+    "Scuola": "School",
+    "Compiti": "Tasks",
+    "Lista dei compiti nel notch": "Your task list in the notch",
+    "Timer di studio nel notch, con pause e minuti studiati": "Study timer in the notch, with breaks and minutes studied",
+    "Scadenze automatiche, widget e schermata di blocco": "Automatic deadlines, widget and lock screen",
+    "Archivio della scuola": "School archive",
+    "Appunti e foto della tua scuola su septemib.it": "Notes and photos from your school on septemib.it",
+    "Browser leggero con due pagine: Normale e Privata": "Lightweight browser with two pages: Normal and Private",
+    "Spazi, preferiti, barra comandi, schermo diviso, anteprime, ritocchi": "Spaces, favourites, command bar, split view, previews, tweaks",
+    "Claude nel notch": "Claude in the notch",
+    "Timer, passaggi e avvisi quando Claude lavora (zero token)": "Timer, steps and alerts while Claude works (zero tokens)",
+    "Sviluppo": "Development",
+    "Claude aggiorna il notch anche quando lavora nel cloud": "Claude updates the notch even when it works in the cloud",
+    "GitHub nel notch": "GitHub in the notch",
+    "Repository recenti, build delle Actions e notifiche": "Recent repositories, Actions builds and notifications",
+    "Studente IB": "IB student",
+    "Personalizza": "Customise",
+    "Orario, compiti, Focus, ManageBac, archivio e un browser leggero.": "Timetable, tasks, Focus, ManageBac, archive and a lightweight browser.",
+    "Claude e GitHub nel notch e un browser completo per lavorare.": "Claude and GitHub in the notch and a full browser to work in.",
+    "Scegli tu, funzione per funzione.": "You choose, feature by feature.",
+    "Bianco e nero": "Black & white",
+    "Carta": "Paper",
+    "Notte blu": "Blue night",
+    "Menta": "Mint",
+    "Lavanda": "Lavender",
+    "Corallo": "Coral",
+    "Oro": "Gold",
+    "Rosa": "Pink",
+    "Preparo i file…": "Preparing the files…",
+    "Minimo": "Minimal",
+    "Molto basso": "Very low",
+    "Basso": "Low",
+    "Medio": "Medium",
+    "Compilo Septem con i tuoi moduli…": "Building Septem with your modules…",
+    "Installo": "Installing",
+    "Installo in ~/Applications…": "Installing in ~/Applications…",
+    "Avvio": "Launch",
+    "Apro Septem…": "Opening Septem…",
+    "Compilo": "Building",
+    "Il notch del tuo Mac, a modo tuo.": "Your Mac's notch, your way.",
+    "Inizia": "Start",
+    "Niente password: Septem resta nella tua cartella utente.": "No password: Septem stays in your user folder.",
+    "Workspaces consuma solo quando è aperto": "Workspaces only uses power while open",
+    "Che Septem vuoi?": "Which Septem do you want?",
+    "Il Core (notch, musica, statistiche, schermata di blocco) c'è sempre. Il resto lo scegli tu.": "The Core (notch, music, stats, lock screen) is always there. You choose the rest.",
+    "Indietro": "Back",
+    "Scegli le funzioni": "Choose the features",
+    "Avanti": "Next",
+    "Tutte le funzioni, una per una": "Every feature, one by one",
+    "Vedi subito peso e batteria": "See size and battery right away",
+    "Accendi solo quello che ti serve: il resto non finisce neanche sul tuo Mac.": "Turn on only what you need: the rest doesn't even end up on your Mac.",
+    "Notch, musica da qualsiasi app, statistiche, schermata di blocco, aggiornamenti": "Notch, music from any app, stats, lock screen, updates",
+    "I tuoi colori": "Your colours",
+    "Septem nasce in bianco e nero. Scegli due colori per finestre, pulsanti e widget.": "Septem is black and white at heart. Pick two colours for windows, buttons and widgets.",
+    "Principale": "Main",
+    "Sfondo": "Background",
+    "Il notch resta sempre nero, così sembra parte della fotocamera.": "The notch always stays black, so it looks like part of the camera.",
+    "Li puoi cambiare quando vuoi da Septem › Impostazioni › Personalizza.": "You can change them any time in Septem › Settings › Customise.",
+    "Installa Septem": "Install Septem",
+    "finisce tra 12 min · aula 3": "ends in 12 min · room 3",
+    "Apri": "Open",
+    "Qualcosa è andato storto": "Something went wrong",
+    "Installo Septem": "Installing Septem",
+    "Nascondi dettagli": "Hide details",
+    "Mostra dettagli": "Show details",
+    "Chiudi": "Close",
+    "Riprova": "Try again",
+    "Septem è pronto": "Septem is ready",
+    "Passa il mouse sul notch per aprirlo. Lo trovi anche nella barra dei menu.": "Hover over the notch to open it. You'll also find it in the menu bar.",
 ]
+
+let coreKB = 3_400
+var modules: [Module] { [
+    Module(id: "orario", title: T("Orario e lezioni"), detail: T("Lezione in corso e countdown nel notch, avvisi, widget orario"), symbol: "calendar", group: "Scuola", kb: 260, energy: 0.4),
+    Module(id: "compiti", title: T("Compiti"), detail: T("Lista dei compiti nel notch"), symbol: "checklist", group: "Scuola", kb: 90, energy: 0),
+    Module(id: "focus", title: "Focus", detail: T("Timer di studio nel notch, con pause e minuti studiati"), symbol: "timer", group: "Scuola", kb: 120, energy: 0.05),
+    Module(id: "managebac", title: "ManageBac", detail: T("Scadenze automatiche, widget e schermata di blocco"), symbol: "tray.full.fill", group: "Scuola", kb: 520, energy: 0.3),
+    Module(id: "archivio", title: T("Archivio della scuola"), detail: T("Appunti e foto della tua scuola su septemib.it"), symbol: "books.vertical.fill", group: "Scuola", kb: 110, energy: 0),
+    Module(id: "workspaces", title: "Workspaces", detail: T("Browser leggero con due pagine: Normale e Privata"), symbol: "rectangle.split.2x1.fill", group: "Browser", kb: 980, energy: 0),
+    Module(id: "workspacespro", title: "Workspaces Pro", detail: T("Spazi, preferiti, barra comandi, schermo diviso, anteprime, ritocchi"), symbol: "square.stack.3d.up.fill", group: "Browser", kb: 1_300, energy: 0.3, requires: ["workspaces"]),
+    Module(id: "claude", title: T("Claude nel notch"), detail: T("Timer, passaggi e avvisi quando Claude lavora (zero token)"), symbol: "sparkles", group: "Sviluppo", kb: 650, energy: 1.0),
+    Module(id: "mcp", title: "Septem MCP", detail: T("Claude aggiorna il notch anche quando lavora nel cloud"), symbol: "point.3.connected.trianglepath.dotted", group: "Sviluppo", kb: 300, energy: 0.2, requires: ["claude"]),
+    Module(id: "github", title: T("GitHub nel notch"), detail: T("Repository recenti, build delle Actions e notifiche"), symbol: "arrow.triangle.branch", group: "Sviluppo", kb: 240, energy: 0.15),
+] }
 
 enum Preset: String, CaseIterable, Identifiable {
     case studente, developer, custom
     var id: String { rawValue }
-    var title: String { switch self { case .studente: return "Studente IB"; case .developer: return "Developer"; case .custom: return "Personalizza" } }
+    var title: String { switch self { case .studente: return T("Studente IB"); case .developer: return "Developer"; case .custom: return T("Personalizza") } }
     var symbol: String { switch self { case .studente: return "graduationcap.fill"; case .developer: return "chevron.left.forwardslash.chevron.right"; case .custom: return "slider.horizontal.3" } }
     var tagline: String {
         switch self {
-        case .studente: return "Orario, compiti, Focus, ManageBac, archivio e un browser leggero."
-        case .developer: return "Claude e GitHub nel notch e un browser completo per lavorare."
-        case .custom: return "Scegli tu, funzione per funzione."
+        case .studente: return T("Orario, compiti, Focus, ManageBac, archivio e un browser leggero.")
+        case .developer: return T("Claude e GitHub nel notch e un browser completo per lavorare.")
+        case .custom: return T("Scegli tu, funzione per funzione.")
         }
     }
     var ids: Set<String> {
@@ -53,16 +140,16 @@ enum Preset: String, CaseIterable, Identifiable {
     }
 }
 
-let colorPresets: [(String, String, String)] = [
-    ("Bianco e nero", "#FFFFFF", "#000000"),
-    ("Carta", "#111111", "#F4F1EA"),
-    ("Notte blu", "#9CC2FF", "#0A1020"),
-    ("Menta", "#7CF2C2", "#06130F"),
-    ("Lavanda", "#C9B6FF", "#120E1E"),
-    ("Corallo", "#FF9E80", "#1A0C08"),
-    ("Oro", "#F5D27A", "#14110A"),
-    ("Rosa", "#FFB3D1", "#1A0A12"),
-]
+var colorPresets: [(String, String, String)] { [
+    (T("Bianco e nero"), "#FFFFFF", "#000000"),
+    (T("Carta"), "#111111", "#F4F1EA"),
+    (T("Notte blu"), "#9CC2FF", "#0A1020"),
+    (T("Menta"), "#7CF2C2", "#06130F"),
+    (T("Lavanda"), "#C9B6FF", "#120E1E"),
+    (T("Corallo"), "#FF9E80", "#1A0C08"),
+    (T("Oro"), "#F5D27A", "#14110A"),
+    (T("Rosa"), "#FFB3D1", "#1A0A12"),
+] }
 
 // MARK: - Stato
 
@@ -79,7 +166,7 @@ final class Installer: ObservableObject {
     @Published var paper = "#000000"
     @Published var introPhase = 0
     @Published var progress: Double = 0
-    @Published var status = "Preparo i file…"
+    @Published var status = T("Preparo i file…")
     @Published var log: [String] = []
     @Published var showLog = false
     @Published var finalSize = ""
@@ -120,10 +207,10 @@ final class Installer: ObservableObject {
     var energyScore: Double { 1 + modules.filter { closed.contains($0.id) }.reduce(0) { $0 + $1.energy } }
     var energyText: String {
         switch energyScore {
-        case ..<1.5: return "Minimo"
-        case ..<2.2: return "Molto basso"
-        case ..<3: return "Basso"
-        default: return "Medio"
+        case ..<1.5: return T("Minimo")
+        case ..<2.2: return T("Molto basso")
+        case ..<3: return T("Basso")
+        default: return T("Medio")
         }
     }
     /// 1…5 tacche
@@ -156,9 +243,10 @@ final class Installer: ObservableObject {
     // MARK: Installazione
 
     func install() {
+        saveInstallerLanguage()
         go(.install)
         progress = 0.03
-        status = "Preparo i file…"
+        status = T("Preparo i file…")
         log = []
         DispatchQueue.global(qos: .userInitiated).async { [src, dest, support, themePath, closed, ink, paper] in
             let error = Installer.prepare(src: src, dest: dest, support: support, themePath: themePath,
@@ -202,7 +290,7 @@ final class Installer: ObservableObject {
     }
 
     private func build() {
-        status = "Compilo Septem con i tuoi moduli…"
+        status = T("Compilo Septem con i tuoi moduli…")
         progress = 0.08
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/bash")
@@ -222,7 +310,7 @@ final class Installer: ObservableObject {
                 MainActor.assumeIsolated {
                     pipe.fileHandleForReading.readabilityHandler = nil
                     self.creep?.invalidate()
-                    if code == 0 { self.finish() } else { self.fail("La compilazione non è andata a buon fine (codice \(code)).") }
+                    if code == 0 { self.finish() } else { self.fail(installerEnglish ? "The build didn't succeed (code \(code))." : "La compilazione non è andata a buon fine (codice \(code)).") }
                 }
             }
         }
@@ -240,9 +328,9 @@ final class Installer: ObservableObject {
         for line in chunk.split(separator: "\n").map(String.init) where !line.trimmingCharacters(in: .whitespaces).isEmpty {
             log.append(line)
             if log.count > 400 { log.removeFirst(log.count - 400) }
-            if line.contains("Installo") { status = "Installo in ~/Applications…"; withAnimation { progress = max(progress, 0.9) } }
-            else if line.contains("Avvio") { status = "Apro Septem…"; withAnimation { progress = max(progress, 0.96) } }
-            else if line.contains("Compilo") { status = "Compilo Septem con i tuoi moduli…" }
+            if line.contains(T("Installo")) { status = T("Installo in ~/Applications…"); withAnimation { progress = max(progress, 0.9) } }
+            else if line.contains(T("Avvio")) { status = T("Apro Septem…"); withAnimation { progress = max(progress, 0.96) } }
+            else if line.contains(T("Compilo")) { status = T("Compilo Septem con i tuoi moduli…") }
         }
     }
 
@@ -418,17 +506,19 @@ struct IntroView: View {
                         .animation(.spring(response: 0.6, dampingFraction: 0.75).delay(Double(i) * 0.07), value: m.introPhase)
                 }
             }
-            Text("Il notch del tuo Mac, a modo tuo.")
+            Text(T("Il notch del tuo Mac, a modo tuo."))
                 .font(.system(size: 15)).opacity(m.introPhase >= 5 ? 0.6 : 0)
                 .animation(.easeOut(duration: 0.6), value: m.introPhase)
             Spacer()
-            PrimaryButton(title: "Inizia") { m.go(.choose) }
+            PrimaryButton(title: T("Inizia")) { m.go(.choose) }
                 .opacity(m.introPhase >= 6 ? 1 : 0)
                 .scaleEffect(m.introPhase >= 6 ? 1 : 0.9)
                 .animation(.spring(response: 0.5, dampingFraction: 0.8), value: m.introPhase)
-            Text("Niente password: Septem resta nella tua cartella utente.")
+            Text(T("Niente password: Septem resta nella tua cartella utente."))
                 .font(.system(size: 11)).opacity(m.introPhase >= 6 ? 0.35 : 0)
-                .padding(.bottom, 26)
+            LanguageSwitch()
+                .opacity(m.introPhase >= 6 ? 1 : 0)
+                .padding(.bottom, 22)
         }
         .onAppear {
             guard m.introPhase == 0 else { return }
@@ -436,6 +526,33 @@ struct IntroView: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + t) { MainActor.assumeIsolated { m.introPhase = i + 1 } }
             }
         }
+    }
+}
+
+/// Italiano / English: cambia subito i testi dell'installer e la lingua di Septem.
+struct LanguageSwitch: View {
+    @ObservedObject var m = Installer.shared
+    var body: some View {
+        HStack(spacing: 4) {
+            option("Italiano", english: false)
+            option("English", english: true)
+        }
+        .padding(3)
+        .background(Capsule().fill(Color.primary.opacity(0.06)))
+    }
+    private func option(_ title: String, english: Bool) -> some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.2)) {
+                installerEnglish = english
+                m.objectWillChange.send()
+            }
+        } label: {
+            Text(title).font(.system(size: 11, weight: .semibold))
+                .padding(.horizontal, 12).padding(.vertical, 5)
+                .background(Capsule().fill(installerEnglish == english ? Color.primary.opacity(0.14) : .clear))
+                .opacity(installerEnglish == english ? 1 : 0.5)
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -488,7 +605,7 @@ struct EstimateBar: View {
                 }
             }
             Spacer()
-            Text("Workspaces consuma solo quando è aperto").font(.system(size: 10)).opacity(0.35)
+            Text(T("Workspaces consuma solo quando è aperto")).font(.system(size: 10)).opacity(0.35)
         }
         .padding(.horizontal, 22).frame(height: 58)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(m.inkColor.opacity(0.05)))
@@ -501,7 +618,7 @@ struct ChooseView: View {
     @ObservedObject var m = Installer.shared
     var body: some View {
         VStack(spacing: 22) {
-            Header(title: "Che Septem vuoi?", subtitle: "Il Core (notch, musica, statistiche, schermata di blocco) c'è sempre. Il resto lo scegli tu.")
+            Header(title: T("Che Septem vuoi?"), subtitle: T("Il Core (notch, musica, statistiche, schermata di blocco) c'è sempre. Il resto lo scegli tu."))
             HStack(spacing: 16) {
                 ForEach(Preset.allCases) { p in PresetCard(preset: p) }
             }
@@ -509,9 +626,9 @@ struct ChooseView: View {
             Spacer(minLength: 0)
             EstimateBar().padding(.horizontal, 34)
             HStack {
-                SecondaryButton(title: "Indietro") { m.go(.intro) }
+                SecondaryButton(title: T("Indietro")) { m.go(.intro) }
                 Spacer()
-                PrimaryButton(title: m.preset == .custom ? "Scegli le funzioni" : "Avanti") {
+                PrimaryButton(title: m.preset == .custom ? T("Scegli le funzioni") : T("Avanti")) {
                     m.go(m.preset == .custom ? .custom : .colors)
                 }
             }
@@ -541,8 +658,8 @@ struct PresetCard: View {
                     Label(mod.title, systemImage: mod.symbol).font(.system(size: 11)).opacity(0.75)
                 }
                 if preset == .custom {
-                    Label("Tutte le funzioni, una per una", systemImage: "checklist").font(.system(size: 11)).opacity(0.75)
-                    Label("Vedi subito peso e batteria", systemImage: "gauge.with.dots.needle.33percent").font(.system(size: 11)).opacity(0.75)
+                    Label(T("Tutte le funzioni, una per una"), systemImage: "checklist").font(.system(size: 11)).opacity(0.75)
+                    Label(T("Vedi subito peso e batteria"), systemImage: "gauge.with.dots.needle.33percent").font(.system(size: 11)).opacity(0.75)
                 }
             }
         }
@@ -564,14 +681,14 @@ struct CustomView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Header(title: "Personalizza", subtitle: "Accendi solo quello che ti serve: il resto non finisce neanche sul tuo Mac.")
+            Header(title: T("Personalizza"), subtitle: T("Accendi solo quello che ti serve: il resto non finisce neanche sul tuo Mac."))
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(spacing: 12) {
                         Image(systemName: "square.stack.3d.up").font(.system(size: 15)).frame(width: 30)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Septem Core").font(.system(size: 13, weight: .semibold))
-                            Text("Notch, musica da qualsiasi app, statistiche, schermata di blocco, aggiornamenti").font(.system(size: 11)).opacity(0.55)
+                            Text(T("Notch, musica da qualsiasi app, statistiche, schermata di blocco, aggiornamenti")).font(.system(size: 11)).opacity(0.55)
                         }
                         Spacer()
                         Text("SEMPRE").font(.system(size: 9, weight: .heavy)).tracking(1).opacity(0.4)
@@ -579,7 +696,7 @@ struct CustomView: View {
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(m.inkColor.opacity(0.05)))
                     ForEach(groups, id: \.self) { g in
-                        Text(g.uppercased()).font(.system(size: 10, weight: .heavy)).tracking(1.2).opacity(0.4).padding(.leading, 4)
+                        Text(T(g).uppercased()).font(.system(size: 10, weight: .heavy)).tracking(1.2).opacity(0.4).padding(.leading, 4)
                         ForEach(modules.filter { $0.group == g }) { mod in ModuleRow(module: mod) }
                     }
                 }
@@ -587,9 +704,9 @@ struct CustomView: View {
             }
             EstimateBar().padding(.horizontal, 34)
             HStack {
-                SecondaryButton(title: "Indietro") { m.go(.choose) }
+                SecondaryButton(title: T("Indietro")) { m.go(.choose) }
                 Spacer()
-                PrimaryButton(title: "Avanti") { m.go(.colors) }
+                PrimaryButton(title: T("Avanti")) { m.go(.colors) }
             }
             .padding(.horizontal, 34).padding(.bottom, 26)
         }
@@ -626,7 +743,7 @@ struct ColorsView: View {
     @ObservedObject var m = Installer.shared
     var body: some View {
         VStack(spacing: 20) {
-            Header(title: "I tuoi colori", subtitle: "Septem nasce in bianco e nero. Scegli due colori per finestre, pulsanti e widget.")
+            Header(title: T("I tuoi colori"), subtitle: T("Septem nasce in bianco e nero. Scegli due colori per finestre, pulsanti e widget."))
             HStack(alignment: .center, spacing: 34) {
                 VStack(alignment: .leading, spacing: 16) {
                     LazyVGrid(columns: Array(repeating: GridItem(.fixed(44), spacing: 12), count: 4), spacing: 14) {
@@ -647,13 +764,13 @@ struct ColorsView: View {
                         }
                     }
                     HStack(spacing: 18) {
-                        ColorPicker("Principale", selection: Binding(get: { m.inkColor }, set: { m.ink = $0.hex }), supportsOpacity: false)
-                        ColorPicker("Sfondo", selection: Binding(get: { m.paperColor }, set: { m.paper = $0.hex }), supportsOpacity: false)
+                        ColorPicker(T("Principale"), selection: Binding(get: { m.inkColor }, set: { m.ink = $0.hex }), supportsOpacity: false)
+                        ColorPicker(T("Sfondo"), selection: Binding(get: { m.paperColor }, set: { m.paper = $0.hex }), supportsOpacity: false)
                     }
                     .font(.system(size: 12))
-                    Label("Il notch resta sempre nero, così sembra parte della fotocamera.", systemImage: "info.circle")
+                    Label(T("Il notch resta sempre nero, così sembra parte della fotocamera."), systemImage: "info.circle")
                         .font(.system(size: 11)).opacity(0.5)
-                    Text("Li puoi cambiare quando vuoi da Septem › Impostazioni › Personalizza.")
+                    Text(T("Li puoi cambiare quando vuoi da Septem › Impostazioni › Personalizza."))
                         .font(.system(size: 11)).opacity(0.35)
                 }
                 Preview()
@@ -661,9 +778,9 @@ struct ColorsView: View {
             .padding(.horizontal, 34)
             Spacer(minLength: 0)
             HStack {
-                SecondaryButton(title: "Indietro") { m.go(m.preset == .custom ? .custom : .choose) }
+                SecondaryButton(title: T("Indietro")) { m.go(m.preset == .custom ? .custom : .choose) }
                 Spacer()
-                PrimaryButton(title: "Installa Septem") { m.install() }
+                PrimaryButton(title: T("Installa Septem")) { m.install() }
             }
             .padding(.horizontal, 34).padding(.bottom, 26)
         }
@@ -688,9 +805,9 @@ struct Preview: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text("MARTEDÌ 16").font(.system(size: 9, weight: .heavy, design: .monospaced)).opacity(0.55)
                 Text("Physics HL").font(.system(size: 22, weight: .light))
-                Text("finisce tra 12 min · aula 3").font(.system(size: 10)).opacity(0.65)
+                Text(T("finisce tra 12 min · aula 3")).font(.system(size: 10)).opacity(0.65)
                 HStack(spacing: 6) {
-                    Text("Apri").font(.system(size: 10, weight: .semibold)).foregroundStyle(m.paperColor)
+                    Text(T("Apri")).font(.system(size: 10, weight: .semibold)).foregroundStyle(m.paperColor)
                         .padding(.horizontal, 12).padding(.vertical, 5)
                         .background(Capsule().fill(m.inkColor))
                     Text("Più tardi").font(.system(size: 10, weight: .medium))
@@ -728,7 +845,7 @@ struct InstallView: View {
                 }
             }
             .frame(width: 150, height: 150)
-            Text(m.step == .failed ? "Qualcosa è andato storto" : "Installo Septem")
+            Text(m.step == .failed ? T("Qualcosa è andato storto") : T("Installo Septem"))
                 .font(.system(size: 24, weight: .light))
             Text(m.status).font(.system(size: 13)).opacity(0.6).multilineTextAlignment(.center).padding(.horizontal, 60)
             if m.step != .failed {
@@ -753,11 +870,11 @@ struct InstallView: View {
                 .padding(.horizontal, 34)
             }
             HStack {
-                SecondaryButton(title: m.showLog ? "Nascondi dettagli" : "Mostra dettagli") { withAnimation { m.showLog.toggle() } }
+                SecondaryButton(title: m.showLog ? T("Nascondi dettagli") : T("Mostra dettagli")) { withAnimation { m.showLog.toggle() } }
                 Spacer()
                 if m.step == .failed {
-                    SecondaryButton(title: "Chiudi") { NSApp.terminate(nil) }
-                    PrimaryButton(title: "Riprova") { m.install() }
+                    SecondaryButton(title: T("Chiudi")) { NSApp.terminate(nil) }
+                    PrimaryButton(title: T("Riprova")) { m.install() }
                 }
             }
             .padding(.horizontal, 34).padding(.bottom, 26)
@@ -778,15 +895,15 @@ struct DoneView: View {
                 Image(systemName: "checkmark").font(.system(size: 46, weight: .semibold)).foregroundStyle(m.paperColor)
                     .scaleEffect(shown ? 1 : 0.2).opacity(shown ? 1 : 0)
             }
-            Text("Septem è pronto").font(.system(size: 30, weight: .light))
-            Text("Passa il mouse sul notch per aprirlo. Lo trovi anche nella barra dei menu.")
+            Text(T("Septem è pronto")).font(.system(size: 30, weight: .light))
+            Text(T("Passa il mouse sul notch per aprirlo. Lo trovi anche nella barra dei menu."))
                 .font(.system(size: 13)).opacity(0.6)
             if !m.finalSize.isEmpty {
-                Text("Pesa \(m.finalSize) · batteria: \(m.energyText.lowercased())")
+                Text(installerEnglish ? "Size \(m.finalSize) · battery: \(m.energyText.lowercased())" : "Pesa \(m.finalSize) · batteria: \(m.energyText.lowercased())")
                     .font(.system(size: 12, weight: .medium, design: .rounded)).opacity(0.45)
             }
             Spacer()
-            PrimaryButton(title: "Chiudi") { NSApp.terminate(nil) }.padding(.bottom, 30)
+            PrimaryButton(title: T("Chiudi")) { NSApp.terminate(nil) }.padding(.bottom, 30)
         }
         .onAppear { withAnimation(.spring(response: 0.6, dampingFraction: 0.6).delay(0.1)) { shown = true } }
     }

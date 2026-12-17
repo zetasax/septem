@@ -17,31 +17,31 @@ enum Feature: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .orario: return "Orario e lezioni"
-        case .compiti: return "Compiti"
+        case .orario: return L("Orario e lezioni")
+        case .compiti: return L("Compiti")
         case .focus: return "Focus"
         case .managebac: return "ManageBac"
         case .archivio: return "Archivio della scuola"
         case .workspaces: return "Workspaces"
         case .workspacespro: return "Workspaces Pro"
-        case .claude: return "Claude nel notch"
+        case .claude: return L("Claude nel notch")
         case .mcp: return "Septem MCP"
-        case .github: return "GitHub nel notch"
+        case .github: return L("GitHub nel notch")
         }
     }
 
     var detail: String {
         switch self {
-        case .orario: return "Lezione in corso e countdown nel notch, avvisi, widget orario sulla scrivania"
-        case .compiti: return "Lista dei compiti nel notch, con la prossima lezione della materia"
-        case .focus: return "Timer di studio nel notch: concentrazione, pause e minuti studiati oggi"
-        case .managebac: return "Scadenze lette da ManageBac, widget scadenze, prossima scadenza sul blocco schermo"
-        case .archivio: return "Appunti e foto della tua scuola su septemib.it"
-        case .workspaces: return "Browser leggero con due pagine: Normale e Privata"
-        case .workspacespro: return "Browser completo: spazi, preferiti, barra comandi, schermo diviso, anteprime, ritocchi"
-        case .claude: return "Timer, passaggi e avvisi quando Claude lavora (zero token)"
-        case .mcp: return "Claude aggiorna il notch anche quando lavora nel cloud"
-        case .github: return "Repository recenti, build delle Actions e notifiche, con un avviso quando una build finisce"
+        case .orario: return L("Lezione in corso e countdown nel notch, avvisi, widget orario sulla scrivania")
+        case .compiti: return L("Lista dei compiti nel notch, con la prossima lezione della materia")
+        case .focus: return L("Timer di studio nel notch: concentrazione, pause e minuti studiati oggi")
+        case .managebac: return L("Scadenze lette da ManageBac, widget scadenze, prossima scadenza sul blocco schermo")
+        case .archivio: return L("Appunti e foto della tua scuola su septemib.it")
+        case .workspaces: return L("Browser leggero con due pagine: Normale e Privata")
+        case .workspacespro: return L("Browser completo: spazi, preferiti, barra comandi, schermo diviso, anteprime, ritocchi")
+        case .claude: return L("Timer, passaggi e avvisi quando Claude lavora (zero token)")
+        case .mcp: return L("Claude aggiorna il notch anche quando lavora nel cloud")
+        case .github: return L("Repository recenti, build delle Actions e notifiche, con un avviso quando una build finisce")
         }
     }
 
@@ -160,7 +160,7 @@ enum Feature: String, CaseIterable, Identifiable {
 enum Preset: String, CaseIterable, Identifiable {
     case studente, developer
     var id: String { rawValue }
-    var title: String { self == .studente ? "Studente IB" : "Developer" }
+    var title: String { self == .studente ? L("Studente IB") : "Developer" }
     var features: Set<Feature> {
         switch self {
         case .studente: return [.orario, .compiti, .focus, .managebac, .archivio, .workspaces]

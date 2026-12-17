@@ -89,7 +89,7 @@ final class FocusTimer: ObservableObject {
         let days = UserDefaults.standard.dictionary(forKey: FocusPrefs.days) as? [String: Int] ?? [:]
         let cal = Calendar.current
         let key = DateFormatter(); key.dateFormat = "yyyy-MM-dd"; key.locale = Locale(identifier: "en_US_POSIX")
-        let name = DateFormatter(); name.dateFormat = "EEEEE"; name.locale = Locale(identifier: "it_IT")
+        let name = DateFormatter(); name.dateFormat = "EEEEE"; name.locale = Lingua.locale
         return (0..<7).reversed().map { back in
             let d = cal.date(byAdding: .day, value: -back, to: Date()) ?? Date()
             return (name.string(from: d).uppercased(), days[key.string(from: d)] ?? 0)
@@ -127,10 +127,10 @@ final class FocusTimer: ObservableObject {
 
     var title: String {
         switch phase {
-        case .idle: return "Pronto a concentrarti?"
-        case .focus: return "Concentrazione"
-        case .shortBreak: return "Pausa"
-        case .longBreak: return "Pausa lunga"
+        case .idle: return L("Pronto a concentrarti?")
+        case .focus: return L("Concentrazione")
+        case .shortBreak: return L("Pausa")
+        case .longBreak: return L("Pausa lunga")
         }
     }
 
@@ -212,12 +212,12 @@ final class FocusTimer: ObservableObject {
             let next: Phase = round >= every ? .longBreak : .shortBreak
             if next == .longBreak { round = 0 }
             if !silent {
-                onPeek?(next == .longBreak ? "Ottimo lavoro, pausa lunga" : "Pausa!",
-                        "\(minutes(for: next)) minuti · oggi \(todayMinutes) min di concentrazione")
+                onPeek?(next == .longBreak ? L("Ottimo lavoro, pausa lunga") : "Pausa!",
+                        L("\(minutes(for: next)) minuti · oggi \(todayMinutes) min di concentrazione"))
             }
             start(next)
         } else {
-            if !silent { onPeek?("Si torna a concentrarsi", "\(minutes(for: .focus)) minuti, ce la fai") }
+            if !silent { onPeek?(L("Si torna a concentrarsi"), L("\(minutes(for: .focus)) minuti, ce la fai")) }
             if UserDefaults.standard.bool(forKey: FocusPrefs.autoNext) || silent {
                 start(.focus)
             } else {
@@ -286,14 +286,14 @@ struct FocusTab: View {
                     weekBars
                 }
                 HStack(spacing: 8) {
-                    pill(focus.phase == .idle ? "Inizia" : (focus.paused ? "Riprendi" : "Pausa"),
+                    pill(focus.phase == .idle ? L("Inizia") : (focus.paused ? L("Riprendi") : (Lingua.english ? "Pause" : "Pausa")),
                          symbol: focus.running ? "pause.fill" : "play.fill", primary: true) { focus.toggle() }
                     if focus.active {
-                        pill("Salta", symbol: "forward.end.fill") { focus.skip() }
+                        pill(L("Salta"), symbol: "forward.end.fill") { focus.skip() }
                         pill("Stop", symbol: "stop.fill") { focus.stop() }
                     }
                 }
-                Text(focus.todayMinutes > 0 ? "Oggi: \(focus.todayMinutes) minuti di concentrazione" : "\(focus.minutes(for: .focus)) min di studio, poi \(focus.minutes(for: .shortBreak)) di pausa")
+                Text(focus.todayMinutes > 0 ? L("Oggi: \(focus.todayMinutes) minuti di concentrazione") : L("\(focus.minutes(for: .focus)) min di studio, poi \(focus.minutes(for: .shortBreak)) di pausa"))
                     .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
             }
             Spacer(minLength: 0)
@@ -316,7 +316,7 @@ struct FocusTab: View {
                     Text(String(format: "%d:%02d", Int(left) / 60, Int(left) % 60))
                         .font(.system(size: 30, weight: .semibold, design: .rounded)).monospacedDigit()
                         .contentTransition(.numericText(countsDown: true))
-                    Text(focus.paused ? "in pausa" : (focus.phase == .focus ? "studio" : (focus.phase == .idle ? "pronto" : "pausa")))
+                    Text(focus.paused ? L("in pausa") : (focus.phase == .focus ? "studio" : (focus.phase == .idle ? "pronto" : "pausa")))
                         .font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.5))
                 }
             }
@@ -356,7 +356,7 @@ struct FocusTab: View {
         Button(action: action) {
             HStack(spacing: 5) {
                 Image(systemName: symbol).font(.system(size: 10, weight: .bold))
-                Text(title).font(.system(size: 12, weight: .semibold))
+                Text(L(title)).font(.system(size: 12, weight: .semibold))
             }
             .foregroundStyle(primary ? Color.black : Color.white)
             .padding(.horizontal, 12).padding(.vertical, 6)
@@ -379,10 +379,10 @@ struct FocusSettingsSection: View {
 
     var body: some View {
         Section("Focus") {
-            Stepper("Concentrazione: \(work) minuti", value: $work, in: 5...90, step: 5)
-            Stepper("Pausa: \(short) minuti", value: $short, in: 1...30)
-            Stepper("Pausa lunga: \(long) minuti", value: $long, in: 5...60, step: 5)
-            Stepper("Pausa lunga ogni \(every) giri", value: $every, in: 2...8)
+            Stepper(L("Concentrazione: \(work) minuti"), value: $work, in: 5...90, step: 5)
+            Stepper(L("Pausa: \(short) minuti"), value: $short, in: 1...30)
+            Stepper(L("Pausa lunga: \(long) minuti"), value: $long, in: 5...60, step: 5)
+            Stepper(L("Pausa lunga ogni \(every) giri"), value: $every, in: 2...8)
             Toggle("Dopo la pausa riparti da solo", isOn: $autoNext)
             Toggle("Metti in pausa la musica quando inizi a concentrarti", isOn: $pauseMusic)
             Toggle("Scorciatoia ⌃⌥F per avviare o mettere in pausa Focus", isOn: $hotKey)

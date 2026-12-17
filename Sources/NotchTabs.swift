@@ -41,12 +41,12 @@ struct MusicTab: View {
             VStack(spacing: 10) {
                 Image(systemName: "music.note.list").font(.system(size: 26, weight: .semibold))
                     .foregroundStyle(Theme.spotifyGreen)
-                Text(spotify.mediaActive ? "Niente in riproduzione" : (spotify.isRunning ? "Spotify è in pausa" : "Spotify è chiuso"))
+                Text(spotify.mediaActive ? L("Niente in riproduzione") : (spotify.isRunning ? L("Spotify è in pausa") : L("Spotify è chiuso")))
                     .font(.system(size: 14, weight: .semibold))
                 Button {
                     spotify.isRunning ? spotify.playPause() : spotify.openSpotify()
                 } label: {
-                    Text(spotify.isRunning ? "Riproduci" : (spotify.mediaActive ? "Apri Spotify o una canzone" : "Apri Spotify"))
+                    Text(spotify.isRunning ? L("Riproduci") : (spotify.mediaActive ? L("Apri Spotify o una canzone") : L("Apri Spotify")))
                         .font(.system(size: 12, weight: .semibold))
                         .padding(.horizontal, 14).padding(.vertical, 6)
                         .background(Capsule().fill(Theme.spotifyGreen))
@@ -166,7 +166,7 @@ struct SchoolTab: View {
                     Text(cur.title).font(.system(size: 17, weight: .bold)).lineLimit(1)
                     Text([cur.room, cur.teacher].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.system(size: 11)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
-                    Text("finisce tra \(Fmt.countdown(cur.end.timeIntervalSince(now))) · \(Fmt.time(cur.end))")
+                    Text(L("finisce tra \(Fmt.countdown(cur.end.timeIntervalSince(now))) · \(Fmt.time(cur.end))"))
                         .font(.system(size: 11, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.8))
                         .contentTransition(.numericText())
                 }
@@ -186,19 +186,19 @@ struct SchoolTab: View {
 
     private func idleText(_ st: ScheduleStatus, _ now: Date) -> (String, String, String) {
         let pending = homework.pending.count
-        var hw = pending > 0 ? " · \(pending) compiti da fare" : ""
-        if let exam = ExamCountdown.text(now) { hw += " · \(exam)" }
+        var hw = pending > 0 ? L(" · \(pending) compiti da fare") : ""
+        if let exam = ExamCountdown.text(now) { hw += L(" · \(exam)") }
         switch st.phase {
         case .beforeSchool:
             return ("☀️", "Buongiorno", "Si comincia alle \(st.todayLessons.first.map { Fmt.time($0.start) } ?? "")\(hw)")
         case .free:
             return ("🛋️", "Ora buca", "Libero fino alle \(st.nextLesson.map { Fmt.time($0.start) } ?? "")\(hw)")
         case .afterSchool:
-            return ("🎉", "Scuola finita", "Ce l'hai fatta anche oggi\(hw)")
+            return ("🎉", L("Scuola finita"), L("Ce l'hai fatta anche oggi\(hw)"))
         case .noSchool:
-            return (Timetable.weekdayIndex(now) > 5 ? "🏖️" : "😴", Timetable.weekdayIndex(now) > 5 ? "Weekend" : "Niente lezioni", "Goditela\(hw)")
+            return (Timetable.weekdayIndex(now) > 5 ? "🏖️" : "😴", Timetable.weekdayIndex(now) > 5 ? "Weekend" : L("Niente lezioni"), "Goditela\(hw)")
         case .lesson, .breakTime:
-            return ("📚", "Scuola", "")
+            return ("📚", L("Scuola"), "")
         }
     }
 
@@ -215,7 +215,7 @@ struct SchoolTab: View {
                 Text([n.room, sameDay ? Fmt.time(n.start) : Fmt.relativeDay(n.start, now: now)].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.system(size: 11)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
                 if sameDay {
-                    Text("tra \(Fmt.countdown(n.start.timeIntervalSince(now)))")
+                    Text(L("tra \(Fmt.countdown(n.start.timeIntervalSince(now)))"))
                         .font(.system(size: 20, weight: .bold, design: .rounded))
                         .foregroundStyle(Color(hex: n.colorHex))
                         .contentTransition(.numericText(countsDown: true))
@@ -445,16 +445,16 @@ struct StatsTab: View {
         let week = StatsSummary(plays: stats.plays, range: .week)
         VStack(spacing: 10) {
             HStack(spacing: 10) {
-                card("Oggi", Fmt.listening(today.totalSeconds), "headphones", Theme.spotifyGreen)
+                card(L("Oggi"), Fmt.listening(today.totalSeconds), "headphones", Theme.spotifyGreen)
                 card("7 giorni", Fmt.listening(week.totalSeconds), "calendar", Color(hex: "#5E9EFF"))
-                card("Serie", "\(week.streak) giorni", "flame.fill", Color(hex: "#FF9F43"))
+                card("Serie", L("\(week.streak) giorni"), "flame.fill", Color(hex: "#FF9F43"))
                 card("Profilo", week.persona.title, "sparkles", Color(hex: "#B388FF"), emoji: week.persona.emoji)
             }
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("TOP ARTISTA · 7G").font(.system(size: 9, weight: .heavy)).foregroundStyle(.white.opacity(0.45))
                     Text(week.topArtists.first?.title ?? "—").font(.system(size: 14, weight: .semibold)).lineLimit(1)
-                    Text(week.topTracks.first.map { "Brano top: \($0.title)" } ?? "Ancora nessun ascolto")
+                    Text(week.topTracks.first.map { L("Brano top: \($0.title)") } ?? L("Ancora nessun ascolto"))
                         .font(.system(size: 11)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
                 }
                 Spacer()
@@ -479,7 +479,7 @@ struct StatsTab: View {
                 }
                 Text(title.uppercased()).font(.system(size: 9, weight: .heavy)).foregroundStyle(.white.opacity(0.45))
             }
-            Text(value).font(.system(size: 14, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(L(value)).font(.system(size: 14, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.7)
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -580,7 +580,7 @@ final class VisualizerNSView: NSView {
 
 enum ExamCountdown {
     static let dateKey = "examDate"     // secondi dal 1970, 0 = nessuna data
-    static let labelKey = "examLabel"   // "Esami IB"
+    static let labelKey = "examLabel"   // L("Esami IB")
 
     static var date: Date? {
         let t = UserDefaults.standard.double(forKey: dateKey)
@@ -594,11 +594,11 @@ enum ExamCountdown {
         let days = cal.dateComponents([.day], from: cal.startOfDay(for: now), to: cal.startOfDay(for: d)).day ?? -1
         guard days >= 0 else { return nil }
         let label = (UserDefaults.standard.string(forKey: labelKey) ?? "").trimmingCharacters(in: .whitespaces)
-        let name = label.isEmpty ? "Esami IB" : label
+        let name = label.isEmpty ? L("Esami IB") : label
         switch days {
-        case 0: return "\(name) oggi, in bocca al lupo"
-        case 1: return "\(name) domani"
-        default: return "\(name) tra \(days) giorni"
+        case 0: return L("\(name) oggi, in bocca al lupo")
+        case 1: return L("\(name) domani")
+        default: return L("\(name) tra \(days) giorni")
         }
     }
 }

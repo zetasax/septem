@@ -122,8 +122,8 @@ final class ScheduleModel: ObservableObject {
 
     func addSubject() {
         var n = 1
-        while timetable.subjects.contains(where: { $0.code == "Materia \(n)" }) { n += 1 }
-        timetable.subjects.append(Subject(code: "Materia \(n)", name: "Materia \(n)", colorHex: "#64D2FF", symbol: "star.fill"))
+        while timetable.subjects.contains(where: { $0.code == L("Materia \(n)") }) { n += 1 }
+        timetable.subjects.append(Subject(code: L("Materia \(n)"), name: L("Materia \(n)"), colorHex: "#64D2FF", symbol: "star.fill"))
     }
 }
 

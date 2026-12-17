@@ -188,11 +188,11 @@ final class GitHubMonitor: ObservableObject {
         case 200:
             if let tag = h.value(forHTTPHeaderField: "ETag") { etags[path] = (tag, data) }
             return data
-        case 401: throw Fail.text("Token non valido: rifallo in Impostazioni › GitHub")
+        case 401: throw Fail.text(L("Token non valido: rifallo in Impostazioni › GitHub"))
         case 403, 429:
-            throw Fail.text(GitHubToken.exists ? "GitHub chiede di aspettare un po'" : "Limite di GitHub raggiunto: con un token si sblocca")
-        case 404: throw Fail.text("Utente \"\(user)\" non trovato")
-        default: throw Fail.text("GitHub ha risposto \(h.statusCode)")
+            throw Fail.text(GitHubToken.exists ? L("GitHub chiede di aspettare un po'") : L("Limite di GitHub raggiunto: con un token si sblocca"))
+        case 404: throw Fail.text(L("Utente \"\(user)\" non trovato"))
+        default: throw Fail.text(L("GitHub ha risposto \(h.statusCode)"))
         }
     }
     private enum Fail: Error { case text(String) }
@@ -228,7 +228,7 @@ final class GitHubMonitor: ObservableObject {
                                 url: u, started: j.run_started_at ?? j.created_at, updated: j.updated_at)
                 if let old = runs[r.fullName], old.id == run.id, old.running, !run.running,
                    UserDefaults.standard.object(forKey: GitHubPrefs.peeks) as? Bool ?? true {
-                    let title = run.ok == true ? "Build riuscita · \(r.name)" : (run.ok == false ? "Build fallita · \(r.name)" : "Build annullata · \(r.name)")
+                    let title = run.ok == true ? L("Build riuscita · \(r.name)") : (run.ok == false ? L("Build fallita · \(r.name)") : L("Build annullata · \(r.name)"))
                     onRunFinished?(title, [run.workflow, run.branch].filter { !$0.isEmpty }.joined(separator: " · "), run.ok)
                 }
                 next[r.fullName] = run
@@ -243,7 +243,7 @@ final class GitHubMonitor: ObservableObject {
         } catch Fail.text(let s) {
             status = s
         } catch {
-            status = "Niente connessione con GitHub"
+            status = L("Niente connessione con GitHub")
         }
     }
 }
@@ -284,7 +284,7 @@ struct GitHubTab: View {
                 GitHubGlyph(size: 26)
                 Text("Scrivi il tuo nome utente GitHub").font(.system(size: 13, weight: .semibold))
                 Text("Vedrai i tuoi repository e le build qui nel notch").font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
-                pill("Apri le impostazioni", action: openSettings)
+                pill(L("Apri le impostazioni"), action: openSettings)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
@@ -314,7 +314,7 @@ struct GitHubTab: View {
                 }
             }
             if gh.repos.isEmpty {
-                Text(gh.status.isEmpty ? "Carico i repository…" : gh.status)
+                Text(gh.status.isEmpty ? L("Carico i repository…") : gh.status)
                     .font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
                 Spacer(minLength: 0)
             } else {
@@ -351,7 +351,7 @@ struct GitHubTab: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Apri \(r.fullName)")
+        .help(L("Apri \(r.fullName)"))
     }
 
     @ViewBuilder private var side: some View {
@@ -380,7 +380,7 @@ struct GitHubTab: View {
                     }
                 }
                 Spacer(minLength: 0)
-                pill("Apri su GitHub") { NSWorkspace.shared.open(run.url) }
+                pill(L("Apri su GitHub")) { NSWorkspace.shared.open(run.url) }
             } else {
                 Text("Nessuna build negli ultimi giorni").font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
                 Spacer(minLength: 0)
@@ -391,7 +391,7 @@ struct GitHubTab: View {
 
     private func pill(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.system(size: 11, weight: .semibold))
+            Text(L(title)).font(.system(size: 11, weight: .semibold))
                 .padding(.horizontal, 10).padding(.vertical, 4)
                 .background(Capsule().fill(Color.white.opacity(0.14)))
         }
@@ -401,8 +401,8 @@ struct GitHubTab: View {
     private func open(_ s: String) { if let u = URL(string: s) { NSWorkspace.shared.open(u) } }
 
     private func label(_ r: GHRun) -> String {
-        if r.status == "queued" || r.status == "waiting" || r.status == "pending" { return "In coda" }
-        if r.running { return "In corso" }
+        if r.status == "queued" || r.status == "waiting" || r.status == "pending" { return L("In coda") }
+        if r.running { return L("In corso") }
         switch r.conclusion {
         case "success": return "Riuscita"
         case "failure": return "Fallita"
@@ -416,7 +416,7 @@ struct GitHubTab: View {
     private func duration(_ r: GHRun, _ now: Date) -> String {
         let t = Int(max(0, (r.running ? now : r.updated).timeIntervalSince(r.started)))
         let d = t >= 3600 ? String(format: "%d:%02d:%02d", t / 3600, t % 3600 / 60, t % 60) : String(format: "%d:%02d", t / 60, t % 60)
-        return r.running ? d : "\(d) · \(ago(r.updated)) fa"
+        return r.running ? d : L("\(d) · \(ago(r.updated)) fa")
     }
 
     private func ago(_ d: Date) -> String {
@@ -461,7 +461,7 @@ struct GitHubSettingsSection: View {
                 }
             }
             HStack {
-                Text(gh.status.isEmpty ? (gh.lastUpdate.map { "Aggiornato alle \($0.formatted(date: .omitted, time: .shortened))" } ?? "") : gh.status)
+                Text(gh.status.isEmpty ? (gh.lastUpdate.map { L("Aggiornato alle \($0.formatted(date: .omitted, time: .shortened))") } ?? "") : gh.status)
                     .font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button("Crea un token…") {

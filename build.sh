@@ -87,6 +87,7 @@ if [ -f Media/SeptemMedia.m ]; then
 fi
 
 cp Info.plist "${BUILD}/${APP}.app/Contents/Info.plist"
+for L in Localization/*.lproj; do [ -d "$L" ] && cp -R "$L" "${BUILD}/${APP}.app/Contents/Resources/"; done
 [ -f AppIcon.icns ] && cp AppIcon.icns "${BUILD}/${APP}.app/Contents/Resources/AppIcon.icns"
 # Orario personalizzato incluso (facoltativo): viene usato al primo avvio
 if [ -f timetable.json ]; then cp timetable.json "${BUILD}/${APP}.app/Contents/Resources/timetable.json"; fi

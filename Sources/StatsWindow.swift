@@ -72,7 +72,7 @@ struct StatsWindowView: View {
                         withAnimation(Theme.snappy) { range = r }
                     } label: {
                         VStack(spacing: 4) {
-                            Text(r.rawValue.uppercased())
+                            Text(L(r.rawValue).uppercased())
                                 .font(.system(size: 11, weight: .semibold, design: .monospaced)).tracking(1)
                                 .opacity(range == r ? 1 : 0.4)
                             Rectangle().fill(Palette.ink).frame(height: 1.5).opacity(range == r ? 1 : 0)
@@ -107,10 +107,10 @@ struct StatsWindowView: View {
 
     private func heroLine(_ s: StatsSummary) -> String {
         let songs = s.totalSeconds / 200 // ~3:20 a song
-        if s.plays == 0 { return "Ancora silenzio. Fai partire qualcosa." }
+        if s.plays == 0 { return L("Ancora silenzio. Fai partire qualcosa.") }
         let movie = s.totalSeconds / (110 * 60)
         if movie >= 1 { return "Abbastanza per guardare \(String(format: "%.1f", movie)) film. Hai scelto la musica." }
-        return "Circa \(Int(songs)) canzoni di fila."
+        return L("Circa \(Int(songs)) canzoni di fila.")
     }
 
     private func numbers(_ s: StatsSummary) -> some View {
@@ -129,7 +129,7 @@ struct StatsWindowView: View {
         VStack(alignment: .leading, spacing: 4) {
             kicker(label)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(value).font(.system(size: 40, weight: .light)).monospacedDigit()
+                Text(L(value)).font(.system(size: 40, weight: .light)).monospacedDigit()
                 if let unit { Text(unit).font(.system(size: 12)).opacity(0.5) }
             }
         }
@@ -143,9 +143,9 @@ struct StatsWindowView: View {
 
     private func peakSentence(_ s: StatsSummary) -> String {
         guard let peak = s.hours.max(by: { $0.minutes < $1.minutes }), peak.minutes > 0 else {
-            return "Il quadrante si riempie mentre ascolti."
+            return L("Il quadrante si riempie mentre ascolti.")
         }
-        return "Il tuo orario di punta sono le \(peak.id):00."
+        return L("Il tuo orario di punta sono le \(peak.id):00.")
     }
 
     private func school(_ s: StatsSummary) -> some View {
@@ -158,11 +158,11 @@ struct StatsWindowView: View {
             } else {
                 Text(lesson >= 0.01
                      ? "Il \(Int(lesson * 100))% l'hai ascoltato durante le lezioni."
-                     : "Durante le lezioni, silenzio. Bravo.")
+                     : L("Durante le lezioni, silenzio. Bravo."))
                     .font(.system(size: 26, weight: .regular, design: .serif))
                 ForEach(s.contexts) { c in
                     HStack(spacing: 14) {
-                        Text(c.id.uppercased()).font(.system(size: 11, weight: .medium, design: .monospaced))
+                        Text(L(c.id).uppercased()).font(.system(size: 11, weight: .medium, design: .monospaced))
                             .tracking(1).frame(width: 120, alignment: .leading).opacity(0.7)
                         GeometryReader { g in
                             Rectangle().fill(Palette.ink)
@@ -183,7 +183,7 @@ struct StatsWindowView: View {
     }
 
     private func kicker(_ t: String) -> some View {
-        Text(t).font(.system(size: 10, weight: .semibold, design: .monospaced)).tracking(2).opacity(0.45)
+        Text(L(t)).font(.system(size: 10, weight: .semibold, design: .monospaced)).tracking(2).opacity(0.45)
     }
 }
 
@@ -244,7 +244,7 @@ struct DayDots: View {
                             .font(.system(size: 10, design: .monospaced)).opacity(0.45)
                     }
                 }
-                .help("\(d.id.formatted(date: .abbreviated, time: .omitted)) · \(Int(d.minutes)) min")
+                .help(L("\(d.id.formatted(date: .abbreviated, time: .omitted)) · \(Int(d.minutes)) min"))
             }
         }
     }
@@ -291,7 +291,7 @@ struct Receipt: View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(spacing: 2) {
                 Text("NOTCHY RECORDS").font(.system(size: 14, weight: .bold, design: .monospaced)).tracking(2)
-                Text("scontrino d'ascolto · \(range.rawValue.lowercased())")
+                Text(L("scontrino d'ascolto · \(L(range.rawValue).lowercased())"))
                     .font(.system(size: 10, design: .monospaced)).opacity(0.55)
                 Text(Date().formatted(Date.FormatStyle(date: .numeric, time: .shortened).locale(Theme.it)))
                     .font(.system(size: 10, design: .monospaced)).opacity(0.55)

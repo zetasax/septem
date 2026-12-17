@@ -58,9 +58,9 @@ final class Updater: ObservableObject {
             try? await Task.sleep(nanoseconds: 4_000_000_000)
             guard let self else { return }
             _ = await self.check(notify: false)
-            var line = self.notes.first ?? "I tuoi dati sono tutti qui"
+            var line = self.notes.first ?? L("I tuoi dati sono tutti qui")
             if let colon = line.firstIndex(of: ":") { line = String(line[..<colon]) }
-            self.onStatus?("Septem aggiornato alla \(v) ✨", line)
+            self.onStatus?(L("Septem aggiornato alla \(v) ✨"), line)
         }
         _ = task
     }
@@ -97,7 +97,7 @@ final class Updater: ObservableObject {
     func later(quiet: Bool = false) {
         pendingVersion = latest ?? pendingVersion
         startIdleWatch()
-        if !quiet { onStatus?("Ok, ci penso io", "Aggiorno Septem quando non usi il Mac") }
+        if !quiet { onStatus?(L("Ok, ci penso io"), L("Aggiorno Septem quando non usi il Mac")) }
     }
 
     private func startIdleWatch() {
@@ -141,7 +141,7 @@ final class Updater: ObservableObject {
             pendingVersion = v          // c'è già un aggiornamento in attesa: diventa questo
         } else if notify && Self.autoEnabled {
             later(quiet: true)
-            onStatus?("È uscito Septem \(v) ✨", "Lo installo da solo quando non usi il Mac")
+            onStatus?(L("È uscito Septem \(v) ✨"), L("Lo installo da solo quando non usi il Mac"))
         } else if notify && Self.notifyEnabled {
             // Lo richiedo al massimo una volta al giorno se chiudi la finestrella senza scegliere.
             let asked = UserDefaults.standard.double(forKey: "updater.askedAt")
@@ -183,15 +183,15 @@ final class Updater: ObservableObject {
             NSApp.activate()
             let a = NSAlert()
             if let v, Self.newer(v, than: current) {
-                a.messageText = "Aggiornare Septem alla versione \(v)?"
-                a.informativeText = "Hai la \(current). Septem scarica la nuova versione da GitHub, la compila e si riapre da solo (circa un minuto). Orario, compiti, statistiche e impostazioni restano."
+                a.messageText = L("Aggiornare Septem alla versione \(v)?")
+                a.informativeText = L("Hai la \(current). Septem scarica la nuova versione da GitHub, la compila e si riapre da solo (circa un minuto). Orario, compiti, statistiche e impostazioni restano.")
                 a.addButton(withTitle: "Aggiorna")
             } else {
-                a.messageText = v == nil ? "Non riesco a controllare gli aggiornamenti" : "Hai già l'ultima versione (\(current))"
-                a.informativeText = "Puoi comunque reinstallare l'ultima versione da GitHub: i tuoi dati restano."
+                a.messageText = v == nil ? L("Non riesco a controllare gli aggiornamenti") : L("Hai già l'ultima versione (\(current))")
+                a.informativeText = L("Puoi comunque reinstallare l'ultima versione da GitHub: i tuoi dati restano.")
                 a.addButton(withTitle: "Reinstalla")
             }
-            a.addButton(withTitle: "Annulla")
+            a.addButton(withTitle: L("Annulla"))
             guard a.runModal() == .alertFirstButtonReturn else { return }
             pendingVersion = nil
             run()
@@ -208,7 +208,7 @@ final class Updater: ObservableObject {
         UserDefaults.standard.set(current, forKey: "updater.from")
         // Un'installazione alla volta: se ne parte un'altra, si cancellerebbero i file a vicenda.
         if watch?.isValid == true {
-            onStatus?("Sto già reinstallando Septem", "Aspetta che finisca: si riapre da solo")
+            onStatus?(L("Sto già reinstallando Septem"), L("Aspetta che finisca: si riapre da solo"))
             return
         }
         let p = Process()
@@ -228,10 +228,10 @@ final class Updater: ObservableObject {
         p.arguments = ["-c", "nohup bash -c '\(command)' > \"\(log)\" 2>&1 &"]
         try? FileManager.default.removeItem(atPath: log)
         do { try p.run() } catch {
-            let a = NSAlert(); a.messageText = "Aggiornamento non riuscito"; a.informativeText = error.localizedDescription; a.runModal()
+            let a = NSAlert(); a.messageText = L("Aggiornamento non riuscito"); a.informativeText = error.localizedDescription; a.runModal()
             return
         }
-        onStatus?(setup ? "Apro l'installer di Septem…" : "Reinstallo Septem…", "Circa un minuto: poi si riapre da solo")
+        onStatus?(setup ? L("Apro l'installer di Septem…") : L("Reinstallo Septem…"), L("Circa un minuto: poi si riapre da solo"))
         // Seguo il registro: se qualcosa va storto lo dico subito (prima Septem restava zitto per 4 minuti).
         watch?.invalidate()
         let started = Date()
@@ -242,7 +242,7 @@ final class Updater: ObservableObject {
                 let lines = text.split(separator: "\n").map(String.init)
                 if self?.announcedCompile == false, text.contains("Compilo") {
                     self?.announcedCompile = true
-                    self?.onStatus?("Compilo Septem…", "Con i moduli che hai scelto")
+                    self?.onStatus?(L("Compilo Septem…"), L("Con i moduli che hai scelto"))
                 }
                 let bad = lines.filter { $0.contains("error:") || $0.contains("❌") || $0.contains("curl:") }
                 if !bad.isEmpty {
@@ -258,10 +258,10 @@ final class Updater: ObservableObject {
     private func showFailure(_ lines: [String], log: String) {
         NSApp.activate()
         let a = NSAlert()
-        a.messageText = "La reinstallazione non è andata a buon fine"
-        a.informativeText = "Septem resta com'era. Ecco l'errore:\n\n" + lines.joined(separator: "\n")
+        a.messageText = L("La reinstallazione non è andata a buon fine")
+        a.informativeText = L("Septem resta com'era. Ecco l'errore:\n\n") + lines.joined(separator: "\n")
         a.addButton(withTitle: "OK")
-        a.addButton(withTitle: "Apri il registro")
+        a.addButton(withTitle: L("Apri il registro"))
         if a.runModal() == .alertSecondButtonReturn { NSWorkspace.shared.open(URL(fileURLWithPath: log)) }
     }
 
@@ -270,7 +270,7 @@ final class Updater: ObservableObject {
         let url = Storage.url("update.log")
         if FileManager.default.fileExists(atPath: url.path) { NSWorkspace.shared.open(url) }
         else {
-            let a = NSAlert(); a.messageText = "Nessuna installazione ancora"; a.runModal()
+            let a = NSAlert(); a.messageText = L("Nessuna installazione ancora"); a.runModal()
         }
     }
 }

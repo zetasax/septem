@@ -98,7 +98,7 @@ final class ArchiveWindowController: NSObject, NSWindowDelegate, WKNavigationDel
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
         let a = NSAlert(); a.messageText = message
-        a.addButton(withTitle: "OK"); a.addButton(withTitle: "Annulla")
+        a.addButton(withTitle: "OK"); a.addButton(withTitle: L("Annulla"))
         completionHandler(a.runModal() == .alertFirstButtonReturn)
     }
 
@@ -108,7 +108,7 @@ final class ArchiveWindowController: NSObject, NSWindowDelegate, WKNavigationDel
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
         field.stringValue = defaultText ?? ""
         a.accessoryView = field
-        a.addButton(withTitle: "OK"); a.addButton(withTitle: "Annulla")
+        a.addButton(withTitle: "OK"); a.addButton(withTitle: L("Annulla"))
         a.window.initialFirstResponder = field
         completionHandler(a.runModal() == .alertFirstButtonReturn ? field.stringValue : nil)
     }

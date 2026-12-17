@@ -159,11 +159,11 @@ struct WSCommandBar: View {
     }
 
     private var placeholder: String {
-        if let t = token { return "Cerca su \(WSSiteSearch.all[t].name)" }
+        if let t = token { return L("Cerca su \(WSSiteSearch.all[t].name)") }
         switch mode {
-        case .history: return "Cerca nella cronologia"
-        case .edit: return "Scrivi un indirizzo o cerca"
-        default: return "Cerca, scrivi un indirizzo o un comando · Tab dopo yt, gh, w… cerca nel sito"
+        case .history: return L("Cerca nella cronologia")
+        case .edit: return L("Scrivi un indirizzo o cerca")
+        default: return L("Cerca, scrivi un indirizzo o un comando · Tab dopo yt, gh, w… cerca nel sito")
         }
     }
 
@@ -221,7 +221,7 @@ struct WSCommandBar: View {
         if let t = token {
             let s = WSSiteSearch.all[t]
             if !q.isEmpty {
-                out.append(Item(symbol: "magnifyingglass", title: "Cerca «\(q)» su \(s.name)", section: "Vai") { c.newTab(url: s.url(for: q)) })
+                out.append(Item(symbol: "magnifyingglass", title: L("Cerca «\(q)» su \(s.name)"), section: "Vai") { c.newTab(url: s.url(for: q)) })
             }
             return out
         }
@@ -245,25 +245,25 @@ struct WSCommandBar: View {
         }
 
         if mode == .edit, q == startURL, !q.isEmpty {
-            out.append(Item(symbol: "arrow.clockwise", title: "Ricarica la pagina", section: "Vai") { c.reload() })
+            out.append(Item(symbol: "arrow.clockwise", title: L("Ricarica la pagina"), section: "Vai") { c.reload() })
         }
 
         if !q.isEmpty {
             let looksURL = !q.contains(" ") && (q.contains(".") || q.hasPrefix("localhost"))
             let target = WorkspacesWindowController.url(from: q)?.absoluteString ?? ""
             out.append(Item(symbol: looksURL ? "globe" : "magnifyingglass",
-                            title: looksURL ? "Apri \(q)" : "Cerca «\(q)»",
-                            subtitle: mode == .edit ? "in questa scheda" : "nuova scheda", section: "Vai") {
+                            title: looksURL ? L("Apri \(q)") : L("Cerca «\(q)»"),
+                            subtitle: mode == .edit ? L("in questa scheda") : L("nuova scheda"), section: "Vai") {
                 if mode == .edit, c.model.currentTab != nil { c.go(q) } else { c.newTab(url: target) }
             })
             if let i = WSSiteSearch.all.firstIndex(where: { $0.key == lq }) {
-                out.append(Item(symbol: "arrow.right.to.line", title: "Premi Tab per cercare su \(WSSiteSearch.all[i].name)", section: "Vai") {
+                out.append(Item(symbol: "arrow.right.to.line", title: L("Premi Tab per cercare su \(WSSiteSearch.all[i].name)"), section: "Vai") {
                     c.openCommandBar(.newTab)
                 })
             }
         } else if mode == .newTab, let p = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),
                   !p.isEmpty, p.count < 300, !p.contains("\n") {
-            out.append(Item(symbol: "doc.on.clipboard", title: "Incolla e vai", subtitle: String(p.prefix(60)), section: "Vai") {
+            out.append(Item(symbol: "doc.on.clipboard", title: L("Incolla e vai"), subtitle: String(p.prefix(60)), section: "Vai") {
                 c.newTab(url: WorkspacesWindowController.url(from: p)?.absoluteString ?? "")
             })
         }
@@ -282,7 +282,7 @@ struct WSCommandBar: View {
             }
             seen.insert(t.url)
             let where_ = model.isFavorite(t) ? "preferito" : (model.space(of: t).map { model.spaces[$0].name } ?? "")
-            tabItems.append((sc, Item(host: t.host, title: t.displayTitle, subtitle: "Passa a · \(where_)", section: "Schede") { c.reveal(t.id) }))
+            tabItems.append((sc, Item(host: t.host, title: t.displayTitle, subtitle: L("Passa a · \(where_)"), section: "Schede") { c.reveal(t.id) }))
         }
         out += tabItems.sorted { $0.0 > $1.0 }.prefix(lq.isEmpty ? 6 : 8).map { $0.1 }
 
@@ -296,7 +296,7 @@ struct WSCommandBar: View {
 
         if !lq.isEmpty {
             for (i, sp) in model.spaces.enumerated() where i != model.current && Self.score(sp.name, lq) != nil {
-                out.append(Item(symbol: sp.symbol, title: "Vai allo spazio \(sp.name)", subtitle: "Ctrl+\(i + 1)", section: "Comandi") { c.switchSpace(to: i) })
+                out.append(Item(symbol: sp.symbol, title: L("Vai allo spazio \(sp.name)"), subtitle: "Ctrl+\(i + 1)", section: "Comandi") { c.switchSpace(to: i) })
             }
             let hist = c.pro.history.recent(2000).compactMap { v -> (Double, WSVisit)? in
                 guard !seen.contains(v.url), let s = Self.score(v.title, lq) ?? Self.score(v.url, lq) else { return nil }
@@ -317,58 +317,58 @@ struct WSCommandBar: View {
     private var commands: [(String, String, String, Bool)] {
         let cur = model.currentTab
         var l: [(String, String, String, Bool)] = [
-            ("Nuova scheda", "plus", "newTab", false),
+            (L("Nuova scheda"), "plus", "newTab", false),
             ("Nuovo spazio", "square.stack.3d.up", "newSpace", true),
-            ("Nuova cartella", "folder.badge.plus", "newFolder", false),
-            ("Affianca una scheda", "rectangle.split.2x1", "splitAdd", true),
-            ("Copia indirizzo", "link", "copyURL", false),
-            ("Copia link Markdown", "text.badge.plus", "copyMarkdown", false),
-            ("Incolla come nuova scheda", "doc.on.clipboard", "pasteGo", false),
-            ("Riapri scheda chiusa", "arrow.uturn.backward", "reopen", false),
-            ("Pulisci Oggi", "trash", "clearToday", false),
-            ("Riordina Oggi per sito", "wand.and.stars", "tidy", false),
-            ("Archivia scheda", "archivebox", "archiveTab", false),
-            ("Rinomina scheda", "pencil", "rename", false),
-            ("Duplica scheda", "plus.square.on.square", "duplicate", false),
-            ("Raccolta e archivio", "tray.full", "archive", true),
+            (L("Nuova cartella"), "folder.badge.plus", "newFolder", false),
+            (L("Affianca una scheda"), "rectangle.split.2x1", "splitAdd", true),
+            (L("Copia indirizzo"), "link", "copyURL", false),
+            (L("Copia link Markdown"), "text.badge.plus", "copyMarkdown", false),
+            (L("Incolla come nuova scheda"), "doc.on.clipboard", "pasteGo", false),
+            (L("Riapri scheda chiusa"), "arrow.uturn.backward", "reopen", false),
+            (L("Pulisci Oggi"), "trash", "clearToday", false),
+            (L("Riordina Oggi per sito"), "wand.and.stars", "tidy", false),
+            (L("Archivia scheda"), "archivebox", "archiveTab", false),
+            (L("Rinomina scheda"), "pencil", "rename", false),
+            (L("Duplica scheda"), "plus.square.on.square", "duplicate", false),
+            (L("Raccolta e archivio"), "tray.full", "archive", true),
             ("Cronologia", "clock", "history", false),
             ("Download", "arrow.down.circle", "downloads", false),
             ("Catture", "photo.on.rectangle", "captures", false),
             ("Ritocchi", "paintbrush", "boosts", false),
             ("Spazi", "square.grid.2x2", "spaces", false),
-            ("Ritocca questo sito", "paintbrush.pointed", "boost", true),
-            ("Zap: nascondi elementi della pagina", "scope", "zap", false),
+            (L("Ritocca questo sito"), "paintbrush.pointed", "boost", true),
+            (L("Zap: nascondi elementi della pagina"), "scope", "zap", false),
             ("Controlli del sito", "slider.horizontal.3", "siteControls", false),
-            ("Cattura una parte", "camera.viewfinder", "capture", false),
-            ("Cattura la pagina visibile", "camera", "captureVisible", false),
+            (L("Cattura una parte"), "camera.viewfinder", "capture", false),
+            (L("Cattura la pagina visibile"), "camera", "captureVisible", false),
             ("Trova nella pagina", "text.magnifyingglass", "find", false),
             ("Picture in Picture", "pip.enter", "pip", false),
-            ("Modalità sviluppo", "hammer", "devMode", false),
+            (L("Modalità sviluppo"), "hammer", "devMode", false),
             ("Finestrella", "macwindow", "little", false),
-            ("Mostra o nascondi la barra", "sidebar.left", "toggleSidebar", false),
-            ("Ricarica", "arrow.clockwise", "reload", false),
-            ("Ricarica da zero", "arrow.clockwise.circle", "hardReload", false),
+            (L("Mostra o nascondi la barra"), "sidebar.left", "toggleSidebar", false),
+            (L("Ricarica"), "arrow.clockwise", "reload", false),
+            (L("Ricarica da zero"), "arrow.clockwise.circle", "hardReload", false),
             ("Stampa", "printer", "print", false),
             ("Ingrandisci", "plus.magnifyingglass", "zoomIn", false),
             ("Rimpicciolisci", "minus.magnifyingglass", "zoomOut", false),
-            ("Dimensione reale", "1.magnifyingglass", "zoomReset", false),
-            ("Tema dello spazio", "paintpalette", "theme", false),
-            ("Comprimi o espandi le salvate", "chevron.up.chevron.down", "collapse", false),
+            (L("Dimensione reale"), "1.magnifyingglass", "zoomReset", false),
+            (L("Tema dello spazio"), "paintpalette", "theme", false),
+            (L("Comprimi o espandi le salvate"), "chevron.up.chevron.down", "collapse", false),
         ]
         if let t = cur {
-            l.append((t.pinnedURL == nil ? "Salva in alto" : "Sposta tra le temporanee", "pin", "pin", false))
-            l.append((model.isFavorite(t) ? "Togli dai preferiti" : "Aggiungi ai preferiti", "star", "favorite:\(t.id.uuidString)", false))
+            l.append((t.pinnedURL == nil ? L("Salva in alto") : "Sposta tra le temporanee", "pin", "pin", false))
+            l.append((model.isFavorite(t) ? "Togli dai preferiti" : L("Aggiungi ai preferiti"), "star", "favorite:\(t.id.uuidString)", false))
             if t.pinnedURL != nil {
                 l.append(("Torna all'indirizzo salvato", "arrow.uturn.left", "resetTab", false))
-                l.append(("Usa questa pagina come indirizzo salvato", "pin.fill", "replacePin", false))
+                l.append((L("Usa questa pagina come indirizzo salvato"), "pin.fill", "replacePin", false))
             }
             for (i, sp) in model.spaces.enumerated() where i != model.current {
-                l.append(("Sposta la scheda in \(sp.name)", "arrow.right.square", "moveToSpace:\(t.id.uuidString):\(i)", false))
+                l.append((L("Sposta la scheda in \(sp.name)"), "arrow.right.square", "moveToSpace:\(t.id.uuidString):\(i)", false))
             }
         }
         if !model.split[model.current].isEmpty {
-            l.insert(("Separa lo schermo diviso", "rectangle", "unsplit", true), at: 0)
-            l.insert(("Gira lo schermo diviso", "rectangle.split.1x2", "splitAxis", false), at: 1)
+            l.insert((L("Separa lo schermo diviso"), "rectangle", "unsplit", true), at: 0)
+            l.insert((L("Gira lo schermo diviso"), "rectangle.split.1x2", "splitAxis", false), at: 1)
         }
         return l
     }
@@ -578,7 +578,7 @@ struct WSLibraryView: View {
                             Image(systemName: d.failed ? "exclamationmark.triangle" : (d.done ? "doc.fill" : "arrow.down.circle"))
                             Text(d.name).font(.system(size: 13)).lineLimit(1)
                             Spacer()
-                            Text(d.failed ? "non riuscito" : (d.done ? "fatto" : "in corso…")).font(.system(size: 10)).opacity(0.5)
+                            Text(d.failed ? L("non riuscito") : (d.done ? "fatto" : L("in corso…"))).font(.system(size: 10)).opacity(0.5)
                             if d.done, let p = d.path {
                                 Button("Mostra") { NSWorkspace.shared.activateFileViewerSelecting([p]) }.controlSize(.small)
                             }
@@ -720,7 +720,7 @@ extension WorkspacesWindowController {
                 let mine = records.filter { host.hasSuffix($0.displayName) || $0.displayName.hasSuffix(host) }
                 store.removeData(ofTypes: types, for: mine) {
                     MainActor.assumeIsolated {
-                        self?.toastMessage("Dati di \(host) cancellati")
+                        self?.toastMessage(L("Dati di \(host) cancellati"))
                         t.webView?.reload()
                     }
                 }
@@ -747,13 +747,13 @@ struct WSSiteControls: View {
                     WSFavicon(host: host, size: 18)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(host).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                        Label(secure ? "Connessione sicura" : "Connessione non sicura", systemImage: secure ? "lock.fill" : "lock.open")
+                        Label(secure ? L("Connessione sicura") : L("Connessione non sicura"), systemImage: secure ? "lock.fill" : "lock.open")
                             .font(.system(size: 10)).foregroundStyle(secure ? Color.green : Color.orange)
                     }
                     Spacer()
                 }
                 HStack(spacing: 8) {
-                    tool("link", "Copia") { controller.closeOverlay(); controller.copyURL() }
+                    tool("link", L("Copia")) { controller.closeOverlay(); controller.copyURL() }
                     tool("camera.viewfinder", "Cattura") { controller.closeOverlay(); controller.startCapture() }
                     tool("paintbrush", "Ritocca") { controller.closeOverlay(); controller.editBoost() }
                     tool("scope", "Zap") { controller.closeOverlay(); controller.startZap() }
@@ -774,7 +774,7 @@ struct WSSiteControls: View {
                     if v { controller.pro.noPiP.remove(host) } else { controller.pro.noPiP.insert(host) }
                     controller.pro.saveFlags(); tick += 1
                 })).toggleStyle(.switch)
-                Toggle("Modalità sviluppo", isOn: Binding(get: { controller.isDev(host) }, set: { _ in controller.toggleDev(); tick += 1 }))
+                Toggle(L("Modalità sviluppo"), isOn: Binding(get: { controller.isDev(host) }, set: { _ in controller.toggleDev(); tick += 1 }))
                     .toggleStyle(.switch)
                 Divider()
                 Button("Svuota cache e cookie di questo sito") { controller.closeOverlay(); controller.clearSiteData(tab) }
@@ -800,7 +800,7 @@ struct WSSiteControls: View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: symbol).font(.system(size: 14))
-                Text(title).font(.system(size: 10))
+                Text(L(title)).font(.system(size: 10))
             }
             .frame(maxWidth: .infinity).frame(height: 48)
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.ink.opacity(0.07)))
@@ -932,7 +932,7 @@ extension WorkspacesWindowController {
         if let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
             try? png.write(to: url, options: .atomic)
         }
-        toastMessage("Cattura copiata · la trovi nella Raccolta")
+        toastMessage(L("Cattura copiata · la trovi nella Raccolta"))
     }
 }
 

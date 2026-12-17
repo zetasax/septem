@@ -250,13 +250,13 @@ struct PeekView: View {
                     .frame(width: 20, height: 14)
             }
         case .lesson(let e):
-            eventRow(e, label: "ORA", detail: [e.room, "fino alle \(Fmt.time(e.end))"].filter { !$0.isEmpty }.joined(separator: " · "),
+            eventRow(e, label: "ORA", detail: [e.room, L("fino alle \(Fmt.time(e.end))")].filter { !$0.isEmpty }.joined(separator: " · "),
                      trailing: Fmt.compact(e.end.timeIntervalSince(Date())))
         case .breakTime(let e):
-            eventRow(e, label: "PAUSA", detail: "si riprende alle \(Fmt.time(e.end))",
+            eventRow(e, label: "PAUSA", detail: L("si riprende alle \(Fmt.time(e.end))"),
                      trailing: Fmt.compact(e.end.timeIntervalSince(Date())))
         case .upcoming(let e):
-            eventRow(e, label: "TRA POCO", detail: [e.room, "alle \(Fmt.time(e.start))"].filter { !$0.isEmpty }.joined(separator: " · "),
+            eventRow(e, label: "TRA POCO", detail: [e.room, L("alle \(Fmt.time(e.start))")].filter { !$0.isEmpty }.joined(separator: " · "),
                      trailing: Fmt.compact(e.start.timeIntervalSince(Date())))
         case .battery(let level, let plugged):
             HStack(spacing: 10) {
@@ -264,7 +264,7 @@ struct PeekView: View {
                     .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(plugged ? Color.green : Color.white.opacity(0.7))
                     .symbolEffect(.bounce, value: plugged)
-                Text(plugged ? "In carica" : "Alimentatore scollegato").font(.system(size: 13, weight: .semibold))
+                Text(plugged ? L("In carica") : L("Alimentatore scollegato")).font(.system(size: 13, weight: .semibold))
                 Spacer()
                 BatteryGlyph(level: level, charging: plugged)
                 Text("\(level)%").font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit()
@@ -326,13 +326,13 @@ struct PeekView: View {
             .frame(width: 30, height: 30)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
-                    Text(label).font(.system(size: 9, weight: .heavy)).foregroundStyle(Color(hex: e.colorHex))
+                    Text(L(label)).font(.system(size: 9, weight: .heavy)).foregroundStyle(Color(hex: e.colorHex))
                     Text(e.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
                 }
-                Text(detail).font(.system(size: 11)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                Text(L(detail)).font(.system(size: 11)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
             }
             Spacer(minLength: 8)
-            Text(trailing).font(.system(size: 15, weight: .bold, design: .rounded)).monospacedDigit()
+            Text(L(trailing)).font(.system(size: 15, weight: .bold, design: .rounded)).monospacedDigit()
                 .foregroundStyle(Color(hex: e.colorHex))
         }
     }

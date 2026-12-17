@@ -222,9 +222,9 @@ final class WSBoosts {
     }
 
     static let presets: [(String, String)] = [
-        ("Larghezza da lettura", "body { max-width: 780px !important; margin: 0 auto !important; }"),
-        ("Niente animazioni", "*, *::before, *::after { animation: none !important; transition: none !important; }"),
-        ("Link sottolineati", "a { text-decoration: underline !important; }"),
+        (L("Larghezza da lettura"), "body { max-width: 780px !important; margin: 0 auto !important; }"),
+        (L("Niente animazioni"), "*, *::before, *::after { animation: none !important; transition: none !important; }"),
+        (L("Link sottolineati"), "a { text-decoration: underline !important; }"),
         ("Bianco e nero", "html { filter: grayscale(1) !important; }"),
     ]
 }
@@ -301,7 +301,7 @@ final class WSZapHandler: NSObject, WKScriptMessageHandler {
         MainActor.assumeIsolated {
             guard let c = controller, let web = message.webView, let s = message.body as? String,
                   let host = web.url?.host?.replacingOccurrences(of: "www.", with: "") else { return }
-            if s == "__fine" { c.toastMessage("Zap finito: lo trovi in Ritocca questo sito"); return }
+            if s == "__fine" { c.toastMessage(L("Zap finito: lo trovi in Ritocca questo sito")); return }
             var b = c.pro.boosts.map[host] ?? WSBoost()
             if !b.zaps.contains(s) { b.zaps.append(s) }
             b.on = true
@@ -432,7 +432,7 @@ extension WorkspacesWindowController {
         let item = WSDownloadItem(name: name, path: path)
         pro.downloads.items.insert(item, at: 0)
         pro.downloadMap[ObjectIdentifier(d)] = item.id
-        toastMessage("Download: \(name)")
+        toastMessage(L("Download: \(name)"))
     }
 
     func downloadEnded(_ d: WKDownload, failed: Bool) {
@@ -532,7 +532,7 @@ extension WorkspacesWindowController {
         case "duplicate": if let t = cur, !t.url.isEmpty { newTab(url: t.url) }
         case "resetTab": if let home = cur?.pinnedURL { go(home) }
         case "replacePin":
-            if let t = cur, t.pinnedURL != nil { t.pinnedURL = t.url; model.changed(); toastMessage("Indirizzo salvato aggiornato") }
+            if let t = cur, t.pinnedURL != nil { t.pinnedURL = t.url; model.changed(); toastMessage(L("Indirizzo salvato aggiornato")) }
         case "rename": if let t = cur { model.renaming = t.id }
         case "archiveTab": if let t = cur { close(t) }
         case "mediaToggle":
@@ -693,7 +693,7 @@ extension WorkspacesWindowController {
         if model.favorites.contains(where: { $0.id == id }) {
             model.move(id, to: .pinned(before: nil))
         } else {
-            guard model.favorites.count < 12 else { toastMessage("Al massimo 12 preferiti"); return }
+            guard model.favorites.count < 12 else { toastMessage(L("Al massimo 12 preferiti")); return }
             model.move(id, to: .favorite)
         }
         render()
@@ -715,7 +715,7 @@ extension WorkspacesWindowController {
             } else if list.count < 4 {
                 list.append(id)
             } else {
-                toastMessage("Al massimo 4 pagine affiancate")
+                toastMessage(L("Al massimo 4 pagine affiancate"))
                 return
             }
         }
@@ -729,7 +729,7 @@ extension WorkspacesWindowController {
     func splitAdd() {
         let s = model.current
         guard let cur = model.selected[s] else { newTab(); return }
-        if model.split[s].count >= 4 { toastMessage("Al massimo 4 pagine affiancate"); return }
+        if model.split[s].count >= 4 { toastMessage(L("Al massimo 4 pagine affiancate")); return }
         let t = WSTab(url: "", title: "")
         model.tabs[s].insert(t, at: 0)
         model.split[s] = model.split[s].isEmpty ? [cur, t.id] : model.split[s] + [t.id]
@@ -804,7 +804,7 @@ extension WorkspacesWindowController {
         if model.selected[model.current] == id { model.selected[model.current] = model.tabs[model.current].first?.id }
         model.changed()
         render()
-        toastMessage("Spostata in \(model.spaces[i].name)")
+        toastMessage(L("Spostata in \(model.spaces[i].name)"))
     }
 
     /// Porta in primo piano una scheda ovunque sia.
@@ -845,9 +845,9 @@ extension WorkspacesWindowController {
     private func deleteSpace(_ i: Int) {
         guard model.count > 1 else { return }
         let a = NSAlert()
-        a.messageText = "Eliminare lo spazio «\(model.spaces[i].name)»?"
-        a.informativeText = "Le sue schede salvate e quelle di oggi vengono chiuse. I preferiti restano."
-        a.addButton(withTitle: "Elimina"); a.addButton(withTitle: "Annulla")
+        a.messageText = L("Eliminare lo spazio «\(model.spaces[i].name)»?")
+        a.informativeText = L("Le sue schede salvate e quelle di oggi vengono chiuse. I preferiti restano.")
+        a.addButton(withTitle: L("Elimina")); a.addButton(withTitle: L("Annulla"))
         guard a.runModal() == .alertFirstButtonReturn else { return }
         model.removeSpace(i)
         model.splitVertical = [:]
@@ -895,7 +895,7 @@ extension WorkspacesWindowController {
             model.tabs[s] = order.flatMap { groups[$0] ?? [] }
         }
         model.changed()
-        toastMessage("Schede riordinate per sito")
+        toastMessage(L("Schede riordinate per sito"))
     }
 
     /// Titolo breve quando salvi una scheda: "Titolo – Sito" → "Titolo".
@@ -921,7 +921,7 @@ extension WorkspacesWindowController {
     }
 
     func reopenClosed() {
-        guard let last = pro.closed.popLast() else { toastMessage("Nessuna scheda da riaprire"); return }
+        guard let last = pro.closed.popLast() else { toastMessage(L("Nessuna scheda da riaprire")); return }
         if last.space != model.current, model.spaces.indices.contains(last.space) { switchSpace(to: last.space) }
         newTab(url: last.url)
     }
@@ -940,7 +940,7 @@ extension WorkspacesWindowController {
         }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(markdown ? "[\(t.displayTitle)](\(u))" : u, forType: .string)
-        toastMessage(markdown ? "Link Markdown copiato" : "Indirizzo copiato")
+        toastMessage(markdown ? L("Link Markdown copiato") : L("Indirizzo copiato"))
     }
 
     func pasteAndGo() {
@@ -954,7 +954,7 @@ extension WorkspacesWindowController {
         if pro.devHosts.contains(t.host) { pro.devHosts.remove(t.host) } else { pro.devHosts.insert(t.host) }
         pro.saveFlags()
         render()
-        toastMessage(isDev(t.host) ? "Modalità sviluppo · Inspector da Safari › Sviluppo" : "Modalità sviluppo spenta")
+        toastMessage(isDev(t.host) ? L("Modalità sviluppo · Inspector da Safari › Sviluppo") : L("Modalità sviluppo spenta"))
     }
 
     func printPage() {
@@ -1025,7 +1025,7 @@ extension WorkspacesWindowController {
     // MARK: Ritocchi
 
     func editBoost() {
-        guard let window, let t = model.currentTab, !t.host.isEmpty else { toastMessage("Apri prima un sito"); return }
+        guard let window, let t = model.currentTab, !t.host.isEmpty else { toastMessage(L("Apri prima un sito")); return }
         let host = t.host
         let sheet = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 640), styleMask: [.titled], backing: .buffered, defer: false)
         let view = WSBoostEditor(host: host, boost: pro.boosts.map[host] ?? WSBoost(),
@@ -1056,7 +1056,7 @@ extension WorkspacesWindowController {
         guard let w = model.currentTab?.webView else { return }
         window?.makeFirstResponder(w)
         w.evaluateJavaScript(WSScripts.zap, completionHandler: nil)
-        toastMessage("Zap: clicca quello che vuoi far sparire · Esc per finire")
+        toastMessage(L("Zap: clicca quello che vuoi far sparire · Esc per finire"))
     }
 
     // MARK: Finestrella

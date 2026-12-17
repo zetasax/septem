@@ -105,11 +105,11 @@ final class ManageBacStore: ObservableObject {
                     s.items = parsed.filter { $0.due > cutoff }.sorted { $0.due < $1.due }
                     s.lastSync = Date()
                     Storage.save(s.items, "managebac.json")
-                    s.setStatus("Sincronizzato alle \(Fmt.time(Date())) · \(s.items.count) scadenze")
+                    s.setStatus(L("Sincronizzato alle \(Fmt.time(Date())) · \(s.items.count) scadenze"))
                 } else if let err {
-                    s.setStatus("Non riesco a scaricare: \(err.localizedDescription)")
+                    s.setStatus(L("Non riesco a scaricare: \(err.localizedDescription)"))
                 } else {
-                    s.setStatus(code == 200 ? "Il link non sembra un calendario ManageBac" : "Errore \(code) da ManageBac")
+                    s.setStatus(code == 200 ? L("Il link non sembra un calendario ManageBac") : L("Errore \(code) da ManageBac"))
                 }
             }
         }.resume()
@@ -386,7 +386,7 @@ enum DeadlineFmt {
         case ..<0: return "scaduta"
         case 0: return "oggi"
         case 1: return "domani"
-        case let n: return "tra \(n) giorni"
+        case let n: return L("tra \(n) giorni")
         }
     }
     static func date(_ d: Date) -> String {
@@ -420,7 +420,7 @@ struct DeadlinesWidgetView: View {
             }
             Spacer(minLength: 0)
             if let s = store.lastSync {
-                Text("MANAGEBAC · AGGIORNATO \(Fmt.time(s))")
+                Text(L("MANAGEBAC · AGGIORNATO \(Fmt.time(s))"))
                     .font(.system(size: 9, weight: .medium, design: .monospaced)).tracking(1).opacity(0.35)
             }
             if controller.editing {
@@ -458,7 +458,7 @@ struct DeadlinesWidgetView: View {
                 StarMark(id: d.id, on: store.isImportant(d), size: 14)
             }
             HStack(alignment: .lastTextBaseline, spacing: 6) {
-                Text(n <= 0 ? "Oggi" : "\(n)")
+                Text(n <= 0 ? L("Oggi") : "\(n)")
                     .font(.system(size: n <= 0 ? 40 : 64, weight: .ultraLight)).monospacedDigit()
                 if n > 0 { Text(n == 1 ? "giorno" : "giorni").font(.system(size: 13, weight: .medium)).opacity(0.6) }
             }
@@ -503,7 +503,7 @@ struct DeadlinesWidgetView: View {
     }
 
     private func label(_ t: String) -> some View {
-        Text(t).font(.system(size: 11, weight: .semibold, design: .monospaced)).tracking(2.5).opacity(0.55)
+        Text(L(t)).font(.system(size: 11, weight: .semibold, design: .monospaced)).tracking(2.5).opacity(0.55)
     }
 }
 
@@ -594,7 +594,7 @@ struct LockTaskCard: View {
             }
             ZStack(alignment: .leading) {
                 if items.isEmpty {
-                    Text(model.importantOnly ? "Nessuna scadenza importante. Segnala con ★ dal widget." : "Niente in arrivo 🎉")
+                    Text(model.importantOnly ? L("Nessuna scadenza importante. Segnala con ★ dal widget.") : L("Niente in arrivo 🎉"))
                         .font(.system(size: 13)).opacity(0.6)
                         .transition(.opacity)
                 } else {
@@ -653,7 +653,7 @@ struct LockTaskCard: View {
         Button(action: action) {
             HStack(spacing: 4) {
                 if title == "Importanti" { Image(systemName: "star.fill").font(.system(size: 8)) }
-                Text(title)
+                Text(L(title))
                 Text("\(count)").opacity(0.5)
             }
             .font(.system(size: 10, weight: .semibold))

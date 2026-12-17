@@ -31,7 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         Prefs.register()
 
-        stats.contextProvider = { [weak self] date in self?.schedule.context(at: date) ?? "fuori scuola" }
+        stats.contextProvider = { [weak self] date in self?.schedule.context(at: date) ?? L("fuori scuola") }
 
         notch = NotchController(schedule: schedule, spotify: spotify, battery: battery, homework: homework, stats: stats)
         notch.openStats = { [weak self] in self?.openStats() }
@@ -137,12 +137,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Primo avvio di chi scarica Septem: orario vuoto → lo accompagno nelle impostazioni.
         if Feature.orario.installed && schedule.timetable.entries.isEmpty && !UserDefaults.standard.bool(forKey: "welcomeShown") {
             UserDefaults.standard.set(true, forKey: "welcomeShown")
-            notch.showPeek(.message("Benvenuto in Septem 👋", "Inserisci le tue materie e le tue lezioni"), duration: 4)
+            notch.showPeek(.message(L("Benvenuto in Septem 👋"), L("Inserisci le tue materie e le tue lezioni")), duration: 4)
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.openSettings() }
         } else if let cur = schedule.status.current {
             notch.showPeek(cur.kind == .breakTime ? .breakTime(cur) : .lesson(cur))
         } else {
-            notch.showPeek(.message("Septem è attivo ✨", "Passa il mouse sul notch"), duration: 2.4)
+            notch.showPeek(.message(L("Septem è attivo ✨"), L("Passa il mouse sul notch")), duration: 2.4)
         }
     }
 
@@ -166,7 +166,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if WORKSPACES
         if workspaces.isOpen { workspaces.show(); return false }
         #endif
-        notch.showPeek(.message("Septem è già attivo ✨", "Passa il mouse sul notch · 🎓 nella barra dei menu"), duration: 3)
+        notch.showPeek(.message(L("Septem è già attivo ✨"), L("Passa il mouse sul notch · 🎓 nella barra dei menu")), duration: 3)
         return false
     }
 
@@ -192,7 +192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         if old.phase != .afterSchool && new.phase == .afterSchool && old.phase != .noSchool {
-            notch.showPeek(.message("Scuola finita! 🎉", "Goditi il resto della giornata"), duration: 4)
+            notch.showPeek(.message(L("Scuola finita! 🎉"), L("Goditi il resto della giornata")), duration: 4)
             return
         }
         if let next = new.nextLesson, next.id != warnedLessonId {
@@ -213,32 +213,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             b.imagePosition = .imageLeading
         }
         let menu = NSMenu()
-        menu.addItem(item("Apri il notch", #selector(openNotch), ""))
-        menu.addItem(item("Statistiche musica…", #selector(openStatsAction), "s"))
+        menu.addItem(item(L("Apri il notch"), #selector(openNotch), ""))
+        menu.addItem(item(L("Statistiche musica…"), #selector(openStatsAction), "s"))
         #if ARCHIVIO
-        menu.addItem(item("Archivio della scuola…", #selector(openArchiveAction), "a"))
+        menu.addItem(item(L("Archivio della scuola…"), #selector(openArchiveAction), "a"))
         #endif
         #if WORKSPACES
         menu.addItem(item("Workspaces…", #selector(openWorkspacesAction), "w"))
         #endif
-        menu.addItem(item(Feature.school ? "Impostazioni e orario…" : "Impostazioni…", #selector(openSettingsAction), ","))
+        menu.addItem(item(Feature.school ? L("Impostazioni e orario…") : "Impostazioni…", #selector(openSettingsAction), ","))
         menu.addItem(.separator())
         #if ORARIO
         menu.addItem(item("Mostra/nascondi widget scrivania", #selector(toggleWidget), ""))
-        menu.addItem(item("Sposta widget…", #selector(moveWidget), ""))
+        menu.addItem(item(L("Sposta widget…"), #selector(moveWidget), ""))
         #endif
         #if MANAGEBAC
-        menu.addItem(item("Sposta widget scadenze…", #selector(moveDeadlines), ""))
-        menu.addItem(item("Aggiorna ManageBac", #selector(refreshManageBac), "r"))
+        menu.addItem(item(L("Sposta widget scadenze…"), #selector(moveDeadlines), ""))
+        menu.addItem(item(L("Aggiorna ManageBac"), #selector(refreshManageBac), "r"))
         #endif
         #if FOCUS
-        menu.addItem(item("Focus: inizia o metti in pausa (⌃⌥F)", #selector(toggleFocus), ""))
-        menu.addItem(item("Focus: ferma", #selector(stopFocus), ""))
+        menu.addItem(item(L("Focus: inizia o metti in pausa (⌃⌥F)"), #selector(toggleFocus), ""))
+        menu.addItem(item(L("Focus: ferma"), #selector(stopFocus), ""))
         #endif
         if Feature.orario.installed || Feature.managebac.installed || Feature.focus.installed { menu.addItem(.separator()) }
-        let up = item("Aggiorna Septem…", #selector(updateAction), "")
+        let up = item(L("Aggiorna Septem…"), #selector(updateAction), "")
         menu.addItem(up)
-        menu.addItem(item("Esci da Septem", #selector(quit), "q"))
+        menu.addItem(item(L("Esci da Septem"), #selector(quit), "q"))
         statusItem.menu = menu
     }
 
@@ -258,9 +258,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let now = Date()
         var text = ""
         if let cur = st.current {
-            text = "\(cur.kind == .breakTime ? "Pausa" : cur.title) · \(Fmt.compact(cur.end.timeIntervalSince(now)))"
+            text = "\(cur.kind == .breakTime ? L("Pausa") : cur.title) · \(Fmt.compact(cur.end.timeIntervalSince(now)))"
         } else if let n = st.nextLesson, Calendar.current.isDate(n.start, inSameDayAs: now) {
-            text = "\(n.title) tra \(Fmt.compact(n.start.timeIntervalSince(now)))"
+            text = L("\(n.title) tra \(Fmt.compact(n.start.timeIntervalSince(now)))")
         }
         let t = text.isEmpty ? "" : " " + text
         if b.title != t { b.title = t }
@@ -316,7 +316,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func openStats() {
         notch.collapse()
-        show(id: "stats", title: "Statistiche", size: CGSize(width: 900, height: 760)) {
+        show(id: "stats", title: L("Statistiche"), size: CGSize(width: 900, height: 760)) {
             StatsWindowView(stats: self.stats)
         }
     }
@@ -341,25 +341,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let main = NSMenu()
         let appItem = NSMenuItem()
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "Nascondi Septem", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: L("Nascondi Septem"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appItem.submenu = appMenu
         main.addItem(appItem)
         let editItem = NSMenuItem()
         let edit = NSMenu(title: "Modifica")
-        edit.addItem(withTitle: "Annulla", action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: L("Annulla"), action: Selector(("undo:")), keyEquivalent: "z")
         let redo = edit.addItem(withTitle: "Ripeti", action: Selector(("redo:")), keyEquivalent: "z")
         redo.keyEquivalentModifierMask = [.command, .shift]
         edit.addItem(.separator())
         edit.addItem(withTitle: "Taglia", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        edit.addItem(withTitle: "Copia", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        edit.addItem(withTitle: "Incolla", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        edit.addItem(withTitle: "Seleziona tutto", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        edit.addItem(withTitle: L("Copia"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: L("Incolla"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: L("Seleziona tutto"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editItem.submenu = edit
         main.addItem(editItem)
         let winItem = NSMenuItem()
         let win = NSMenu(title: "Finestra")
-        win.addItem(withTitle: "Riduci a icona", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
-        win.addItem(withTitle: "Schermo intero", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
+        win.addItem(withTitle: L("Riduci a icona"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        win.addItem(withTitle: L("Schermo intero"), action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
             .keyEquivalentModifierMask = [.command, .control]
         winItem.submenu = win
         main.addItem(winItem)

@@ -141,7 +141,7 @@ struct DesktopWidgetView: View {
             VStack(alignment: .leading, spacing: 6) {
                 label(cur.kind == .breakTime ? "PAUSA" : "ADESSO")
                 Text(cur.title).font(.system(size: 24, weight: .semibold)).lineLimit(1)
-                Text([cur.room, "fino alle \(Fmt.time(cur.end))"].filter { !$0.isEmpty }.joined(separator: "  ·  "))
+                Text([cur.room, L("fino alle \(Fmt.time(cur.end))")].filter { !$0.isEmpty }.joined(separator: "  ·  "))
                     .font(.system(size: 12)).opacity(0.6)
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
@@ -197,7 +197,7 @@ struct DesktopWidgetView: View {
                         if isLesson {
                             Text(e.title).font(.system(size: 13)).lineLimit(1)
                         } else {
-                            Text(isFree ? "ora buca" : e.title.lowercased())
+                            Text(isFree ? L("ora buca") : e.title.lowercased())
                                 .font(.system(size: 12, design: .serif)).italic().opacity(0.55)
                         }
                         Spacer()
@@ -215,21 +215,21 @@ struct DesktopWidgetView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 let pending = homework.pending.count
-                Text(pending == 0 ? "NESSUN COMPITO" : "\(pending) COMPITI")
+                Text(pending == 0 ? "NESSUN COMPITO" : L("\(pending) COMPITI"))
                 Spacer()
                 if let end = st.schoolEnd, st.phase != .afterSchool, st.phase != .noSchool {
-                    Text("LIBERO ALLE \(Fmt.time(end))")
+                    Text(L("LIBERO ALLE \(Fmt.time(end))"))
                 }
             }
             .font(.system(size: 10, weight: .medium, design: .monospaced)).tracking(1)
             .opacity(0.55)
             if let t = spotify.track, spotify.isPlaying {
-                Text("♪  \(t.name) — \(t.artist)").font(.system(size: 11)).lineLimit(1).opacity(0.75)
+                Text(L("♪  \(t.name) — \(t.artist)")).font(.system(size: 11)).lineLimit(1).opacity(0.75)
             }
         }
     }
 
     private func label(_ text: String) -> some View {
-        Text(text).font(.system(size: 10, weight: .semibold, design: .monospaced)).tracking(2).opacity(0.5)
+        Text(L(text)).font(.system(size: 10, weight: .semibold, design: .monospaced)).tracking(2).opacity(0.5)
     }
 }

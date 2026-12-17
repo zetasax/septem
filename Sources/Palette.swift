@@ -17,14 +17,14 @@ enum Palette {
 
     /// Coppie pronte, mostrate nell'installer e nelle impostazioni.
     static let presets: [(String, Colors)] = [
-        ("Bianco e nero", .classic),
-        ("Carta", Colors(ink: "#111111", paper: "#F4F1EA")),
-        ("Notte blu", Colors(ink: "#9CC2FF", paper: "#0A1020")),
-        ("Menta", Colors(ink: "#7CF2C2", paper: "#06130F")),
-        ("Lavanda", Colors(ink: "#C9B6FF", paper: "#120E1E")),
-        ("Corallo", Colors(ink: "#FF9E80", paper: "#1A0C08")),
-        ("Oro", Colors(ink: "#F5D27A", paper: "#14110A")),
-        ("Rosa", Colors(ink: "#FFB3D1", paper: "#1A0A12")),
+        (L("Bianco e nero"), .classic),
+        (L("Carta"), Colors(ink: "#111111", paper: "#F4F1EA")),
+        (L("Notte blu"), Colors(ink: "#9CC2FF", paper: "#0A1020")),
+        (L("Menta"), Colors(ink: "#7CF2C2", paper: "#06130F")),
+        (L("Lavanda"), Colors(ink: "#C9B6FF", paper: "#120E1E")),
+        (L("Corallo"), Colors(ink: "#FF9E80", paper: "#1A0C08")),
+        (L("Oro"), Colors(ink: "#F5D27A", paper: "#14110A")),
+        (L("Rosa"), Colors(ink: "#FFB3D1", paper: "#1A0A12")),
     ]
 
     static let changed = Notification.Name("SeptemPaletteChanged")

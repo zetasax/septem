@@ -296,7 +296,7 @@ struct WSProSpacePage: View {
 
     @ViewBuilder private var pinned: some View {
         if model.pinned[space].isEmpty {
-            WSDropZone(height: 46, actions: actions, target: .pinned(before: nil), label: "Trascina qui i siti da tenere")
+            WSDropZone(height: 46, actions: actions, target: .pinned(before: nil), label: L("Trascina qui i siti da tenere"))
                 .padding(.bottom, 2)
         } else {
             ForEach(model.pinned[space]) { node in
@@ -480,7 +480,7 @@ struct WSMiniPlayer: View {
                 WSFavicon(host: t.host, size: 18)
                 VStack(alignment: .leading, spacing: 1) {
                     Text((info?.title.isEmpty ?? true) ? t.displayTitle : info?.title ?? "").font(.system(size: 11, weight: .medium)).lineLimit(1)
-                    Text((info?.artist.isEmpty ?? true) ? (t.playing ? "In riproduzione" : "In pausa") : info?.artist ?? "")
+                    Text((info?.artist.isEmpty ?? true) ? (t.playing ? L("In riproduzione") : L("In pausa")) : info?.artist ?? "")
                         .font(.system(size: 9)).foregroundStyle(ink.opacity(0.5)).lineLimit(1)
                 }
                 Spacer(minLength: 4)
@@ -541,7 +541,7 @@ struct WSSpaceEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text(isNew ? "Nuovo spazio" : "Modifica spazio").font(.system(size: 17, weight: .semibold))
+                Text(isNew ? "Nuovo spazio" : L("Modifica spazio")).font(.system(size: 17, weight: .semibold))
                 Spacer()
                 preview
             }
@@ -610,9 +610,9 @@ struct WSSpaceEditor: View {
             HStack {
                 Spacer()
                 Button("Annulla") { done(nil) }.keyboardShortcut(.cancelAction)
-                Button(isNew ? "Crea" : "Salva") {
+                Button(isNew ? L("Crea") : L("Salva")) {
                     var s = space
-                    if s.name.trimmingCharacters(in: .whitespaces).isEmpty { s.name = "Spazio" }
+                    if s.name.trimmingCharacters(in: .whitespaces).isEmpty { s.name = L("Spazio") }
                     done(s)
                 }
                 .keyboardShortcut(.defaultAction)
@@ -634,7 +634,7 @@ struct WSSpaceEditor: View {
             Image(nsImage: WSNoise.image).resizable(resizingMode: .tile).opacity(look.grain * 0.35).blendMode(.overlay)
             HStack(spacing: 4) {
                 Image(systemName: space.symbol).font(.system(size: 10, weight: .bold))
-                Text(space.name.isEmpty ? "Spazio" : space.name).font(.system(size: 11, weight: .semibold))
+                Text(space.name.isEmpty ? L("Spazio") : space.name).font(.system(size: 11, weight: .semibold))
             }
             .foregroundStyle(look.ink)
         }
@@ -669,7 +669,7 @@ struct WSBoostEditor: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 WSFavicon(host: host, size: 18)
-                Text("Ritocca \(host)").font(.system(size: 17, weight: .semibold))
+                Text(L("Ritocca \(host)")).font(.system(size: 17, weight: .semibold))
                 Spacer()
                 Toggle("Attivo", isOn: bind(\.on)).toggleStyle(.switch)
             }
@@ -681,8 +681,8 @@ struct WSBoostEditor: View {
                 switch tab {
                 case 0: look
                 case 1: zap
-                case 2: code(\.css, hint: "CSS solo per \(host)")
-                default: code(\.js, hint: "JavaScript eseguito su \(host) dopo il caricamento")
+                case 2: code(\.css, hint: L("CSS solo per \(host)"))
+                default: code(\.js, hint: L("JavaScript eseguito su \(host) dopo il caricamento"))
                 }
             }
             .frame(maxHeight: .infinity, alignment: .top)
@@ -703,7 +703,7 @@ struct WSBoostEditor: View {
             slider("Tinta", bind(\.hue), -180...180, format: "%.0f°")
             slider("Saturazione", bind(\.saturation), 0...2, format: "%.2f")
             slider("Contrasto", bind(\.contrast), 0.5...1.5, format: "%.2f")
-            slider("Luminosità", bind(\.brightness), 0.5...1.5, format: "%.2f")
+            slider(L("Luminosità"), bind(\.brightness), 0.5...1.5, format: "%.2f")
             Toggle("Inverti chiaro/scuro (le immagini restano normali)", isOn: bind(\.invert))
             HStack {
                 Text("Carattere").font(.caption).frame(width: 90, alignment: .leading)
@@ -730,7 +730,7 @@ struct WSBoostEditor: View {
 
     private func slider(_ label: String, _ value: Binding<Double>, _ range: ClosedRange<Double>, format: String, scale: Double = 1) -> some View {
         HStack {
-            Text(label).font(.caption).frame(width: 90, alignment: .leading)
+            Text(L(label)).font(.caption).frame(width: 90, alignment: .leading)
             Slider(value: value, in: range)
             Text(String(format: format, value.wrappedValue * scale)).font(.caption.monospacedDigit()).frame(width: 48, alignment: .trailing)
         }
@@ -763,7 +763,7 @@ struct WSBoostEditor: View {
 
     private func code(_ kp: WritableKeyPath<WSBoost, String>, hint: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(hint).font(.caption).foregroundStyle(.secondary)
+            Text(L(hint)).font(.caption).foregroundStyle(.secondary)
             if kp == \WSBoost.css {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 6)], alignment: .leading, spacing: 6) {
                     ForEach(WSBoosts.presets.indices, id: \.self) { i in

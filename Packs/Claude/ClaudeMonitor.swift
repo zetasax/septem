@@ -173,8 +173,8 @@ final class ClaudeMonitor: ObservableObject {
             s.turnStart = since
             s.lastEvent = act.working ? now : (act.ended ?? now)
             s.ended = !act.working
-            s.step = act.working ? "Sta lavorando…" : "Ha finito"
-            s.stepDetail = act.working ? "Rilevato dall'attività dell'app, senza token" : ""
+            s.step = act.working ? L("Sta lavorando…") : L("Ha finito")
+            s.stepDetail = act.working ? L("Rilevato dall'attività dell'app, senza token") : ""
             s.stepSymbol = act.working ? "sparkles" : "checkmark.circle.fill"
             if s != session { session = s }
             evaluate()
@@ -212,9 +212,9 @@ final class ClaudeMonitor: ObservableObject {
         if UserDefaults.standard.bool(forKey: Prefs.claudePeeks), let s = session {
             let name = s.project.isEmpty ? "Claude" : s.project
             if new == .done && (old == .working || isWaiting(old)) {
-                onAlert?("Claude ha finito", "\(name) · \(Fmt.duration(s.lastEvent.timeIntervalSince(s.turnStart)))", "checkmark.circle.fill")
+                onAlert?(L("Claude ha finito"), L("\(name) · \(Fmt.duration(s.lastEvent.timeIntervalSince(s.turnStart)))"), "checkmark.circle.fill")
             } else if case .waiting(let why) = new, !isWaiting(old) {
-                onAlert?("Claude ha bisogno di te", why, "hand.raised.fill")
+                onAlert?(L("Claude ha bisogno di te"), why, "hand.raised.fill")
             }
         }
         onChange?()   // ogni 5 s solo mentre lavora: aggiorna il timer nel notch chiuso
@@ -234,21 +234,21 @@ final class ClaudeMonitor: ObservableObject {
         if isLive, let l = live {
             switch l.state {
             case "done": return age < 20 * 60 ? .done : .idle
-            case "waiting": return age < 2 * 3600 ? .waiting(l.detail?.isEmpty == false ? l.detail! : "Ti sta aspettando") : .idle
+            case "waiting": return age < 2 * 3600 ? .waiting(l.detail?.isEmpty == false ? l.detail! : L("Ti sta aspettando")) : .idle
             case "idle": return .idle
-            default: return age < 15 * 60 ? .working : .idle   // se Claude non aggiorna più, non resta "al lavoro" per sempre
+            default: return age < 15 * 60 ? .working : .idle   // se Claude non aggiorna più, non resta L("al lavoro") per sempre
             }
         }
         if s.ended { return age < 20 * 60 ? .done : .idle }
         if let tool = s.pendingTool, let since = s.pendingSince {
             let wait = now.timeIntervalSince(since)
             switch tool {
-            case "AskUserQuestion": return .waiting("Ti sta facendo una domanda")
-            case "ExitPlanMode": return .waiting("Il piano è pronto: approvalo")
+            case "AskUserQuestion": return .waiting(L("Ti sta facendo una domanda"))
+            case "ExitPlanMode": return .waiting(L("Il piano è pronto: approvalo"))
             case "Edit", "MultiEdit", "Write", "NotebookEdit":
-                if wait > 8 { return .waiting("Forse aspetta il permesso per modificare un file") }
+                if wait > 8 { return .waiting(L("Forse aspetta il permesso per modificare un file")) }
             case "Bash":
-                if wait > 30 { return .waiting("Forse aspetta il permesso per un comando") }
+                if wait > 30 { return .waiting(L("Forse aspetta il permesso per un comando")) }
             default: break
             }
         }
@@ -516,7 +516,7 @@ final class ClaudeLogReader: @unchecked Sendable {
         s.turnStart = ts
         s.ended = false
         s.title = String(clean.replacingOccurrences(of: "\n", with: " ").prefix(80))
-        s.step = "Sta pensando…"
+        s.step = L("Sta pensando…")
         s.stepDetail = ""
         s.stepSymbol = "sparkles"
     }
@@ -533,30 +533,30 @@ final class ClaudeLogReader: @unchecked Sendable {
             step = "Legge \(short(input["file_path"]))"; symbol = "doc.text.magnifyingglass"
         case "Edit", "MultiEdit":
             let f = short(input["file_path"]); s.files.insert(f)
-            step = "Modifica \(f)"; symbol = "pencil"
+            step = L("Modifica \(f)"); symbol = "pencil"
         case "Write":
             let f = short(input["file_path"]); s.files.insert(f)
-            step = "Scrive \(f)"; symbol = "square.and.pencil"
+            step = L("Scrive \(f)"); symbol = "square.and.pencil"
         case "NotebookEdit":
             let f = short(input["notebook_path"]); s.files.insert(f)
-            step = "Modifica \(f)"; symbol = "pencil"
+            step = L("Modifica \(f)"); symbol = "pencil"
         case "Bash":
             s.commands += 1
             let cmd = ((input["command"] as? String) ?? "").replacingOccurrences(of: "\n", with: " ")
-            step = (input["description"] as? String).map { String($0.prefix(60)) } ?? "Esegue un comando"
+            step = (input["description"] as? String).map { String($0.prefix(60)) } ?? L("Esegue un comando")
             detail = "$ " + String(cmd.prefix(90)); symbol = "terminal.fill"
         case "Grep", "Glob", "LS":
-            step = "Cerca nel progetto"; detail = (input["pattern"] as? String) ?? ""; symbol = "magnifyingglass"
+            step = L("Cerca nel progetto"); detail = (input["pattern"] as? String) ?? ""; symbol = "magnifyingglass"
         case "WebSearch":
-            step = "Cerca sul web"; detail = (input["query"] as? String) ?? ""; symbol = "globe"
+            step = L("Cerca sul web"); detail = (input["query"] as? String) ?? ""; symbol = "globe"
         case "WebFetch":
-            step = "Legge una pagina web"; detail = (input["url"] as? String) ?? ""; symbol = "globe"
+            step = L("Legge una pagina web"); detail = (input["url"] as? String) ?? ""; symbol = "globe"
         case "Task", "Agent":
-            step = "Lancia un aiutante"; detail = (input["description"] as? String) ?? ""; symbol = "person.2.fill"
+            step = L("Lancia un aiutante"); detail = (input["description"] as? String) ?? ""; symbol = "person.2.fill"
         case "AskUserQuestion":
-            step = "Ti fa una domanda"; symbol = "questionmark.bubble.fill"
+            step = L("Ti fa una domanda"); symbol = "questionmark.bubble.fill"
         case "ExitPlanMode":
-            step = "Ha preparato un piano"; symbol = "list.bullet.clipboard.fill"
+            step = L("Ha preparato un piano"); symbol = "list.bullet.clipboard.fill"
         case "TodoWrite":
             let list = (input["todos"] as? [[String: Any]]) ?? []
             s.todos = list.enumerated().map { i, t in
@@ -564,13 +564,13 @@ final class ClaudeLogReader: @unchecked Sendable {
                            active: (t["activeForm"] as? String) ?? (t["content"] as? String) ?? "",
                            status: (t["status"] as? String) ?? "pending")
             }
-            step = "Aggiorna i passaggi"; symbol = "checklist"
+            step = L("Aggiorna i passaggi"); symbol = "checklist"
         case "TaskCreate":
             st.taskCounter += 1
             let subject = (input["subject"] as? String) ?? ""
             s.todos.append(ClaudeTodo(id: "\(st.taskCounter)", text: subject,
                                       active: (input["activeForm"] as? String) ?? subject, status: "pending"))
-            step = "Pianifica i passaggi"; symbol = "checklist"
+            step = L("Pianifica i passaggi"); symbol = "checklist"
         case "TaskUpdate":
             if let id = (input["taskId"] as? String) ?? (input["taskId"] as? Int).map({ "\($0)" }),
                let i = s.todos.firstIndex(where: { $0.id == id }) {
@@ -579,7 +579,7 @@ final class ClaudeLogReader: @unchecked Sendable {
                 }
                 if i < s.todos.count, let subj = input["subject"] as? String { s.todos[i].text = subj }
             }
-            step = "Aggiorna i passaggi"; symbol = "checklist"
+            step = L("Aggiorna i passaggi"); symbol = "checklist"
         default:
             if name.hasPrefix("mcp__") {
                 let parts = name.split(separator: "_").filter { !$0.isEmpty }

@@ -109,14 +109,14 @@ struct ClaudeTab: View {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
                 if claude.isLive {
                     let done = s.todos.filter { $0.status == "completed" }.count
-                    stat("DOVE", "Cloud", sub: "via Septem MCP")
-                    stat("PASSAGGI", s.todos.isEmpty ? "—" : "\(done)/\(s.todos.count)", sub: "dalla lista di Claude")
-                    stat("FILE TOCCATI", "\(s.files.count)", sub: "dichiarati da Claude")
-                    stat("AGGIORNAMENTI", "\(s.tools)", sub: "in questa task")
+                    stat("DOVE", "Cloud", sub: L("via Septem MCP"))
+                    stat("PASSAGGI", s.todos.isEmpty ? "—" : "\(done)/\(s.todos.count)", sub: L("dalla lista di Claude"))
+                    stat("FILE TOCCATI", "\(s.files.count)", sub: L("dichiarati da Claude"))
+                    stat("AGGIORNAMENTI", "\(s.tools)", sub: L("in questa task"))
                 } else {
                     stat("TOKEN SESSIONE", Fmt.tokens(s.totalTokens), sub: "↑\(Fmt.tokens(s.inTokens + s.cacheTokens)) ↓\(Fmt.tokens(s.outTokens))")
-                    stat("OGGI", Fmt.tokens(claude.today.tokens), sub: "\(claude.today.sessions) sessioni")
-                    stat("FILE TOCCATI", "\(s.files.count)", sub: "\(s.commands) comandi")
+                    stat("OGGI", Fmt.tokens(claude.today.tokens), sub: L("\(claude.today.sessions) sessioni"))
+                    stat("FILE TOCCATI", "\(s.files.count)", sub: L("\(s.commands) comandi"))
                     stat("STRUMENTI", "\(s.tools)", sub: modelName(s.model))
                 }
             }
@@ -126,7 +126,7 @@ struct ClaudeTab: View {
                     Image(systemName: "link").font(.system(size: 10, weight: .bold)).foregroundStyle(.green)
                         .help("Septem MCP collegato")
                 }
-                pill("Apri") { claude.openClaude() }
+                pill(L("Apri")) { claude.openClaude() }
             }
 
         }
@@ -134,10 +134,10 @@ struct ClaudeTab: View {
 
     private func stat(_ label: String, _ value: String, sub: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(label).font(.system(size: 8, weight: .heavy)).tracking(0.6).foregroundStyle(.white.opacity(0.4))
-            Text(value).font(.system(size: 16, weight: .semibold, design: .rounded)).monospacedDigit()
+            Text(L(label)).font(.system(size: 8, weight: .heavy)).tracking(0.6).foregroundStyle(.white.opacity(0.4))
+            Text(L(value)).font(.system(size: 16, weight: .semibold, design: .rounded)).monospacedDigit()
                 .contentTransition(.numericText())
-            Text(sub).font(.system(size: 9)).foregroundStyle(.white.opacity(0.45)).lineLimit(1)
+            Text(L(sub)).font(.system(size: 9)).foregroundStyle(.white.opacity(0.45)).lineLimit(1)
         }
         .padding(.horizontal, 8).padding(.vertical, 5)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -153,7 +153,7 @@ struct ClaudeTab: View {
                 ClaudeGlyph(size: 44)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
-                        Text(claude.running ? "Claude è aperto" : "Claude è sul Mac").font(.system(size: 15, weight: .semibold))
+                        Text(claude.running ? L("Claude è aperto") : L("Claude è sul Mac")).font(.system(size: 15, weight: .semibold))
                         Text("AUTOMATICO").font(.system(size: 8, weight: .heavy)).tracking(0.6)
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .background(Capsule().fill(Color.white.opacity(0.1)))
@@ -162,8 +162,8 @@ struct ClaudeTab: View {
                     Text("Quando Claude lavora, anche nel cloud, qui parte il timer e ti avviso quando ha finito. Per le task sul Mac vedi anche passaggi e token. Zero token.")
                         .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5)).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 10) {
-                        Text("Oggi: \(Fmt.tokens(claude.today.tokens)) token").font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.7))
-                        pill(claude.running ? "Vai a Claude" : "Apri Claude") { claude.openClaude() }
+                        Text(L("Oggi: \(Fmt.tokens(claude.today.tokens)) token")).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.7))
+                        pill(claude.running ? L("Vai a Claude") : L("Apri Claude")) { claude.openClaude() }
                     }
                     .padding(.top, 4)
                     if let message { Text(message).font(.system(size: 10)).foregroundStyle(.yellow.opacity(0.9)).lineLimit(2) }
@@ -176,7 +176,7 @@ struct ClaudeTab: View {
 
     private func pill(_ title: String, primary: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.system(size: 11, weight: .semibold))
+            Text(L(title)).font(.system(size: 11, weight: .semibold))
                 .padding(.horizontal, 10).padding(.vertical, 4)
                 .background(Capsule().fill(Color.white.opacity(0.14)))
         }
@@ -209,7 +209,7 @@ struct ClaudeTab: View {
 
     private func headline(_ s: ClaudeSession) -> String {
         if claude.state == .working, let t = s.todos.first(where: { $0.status == "in_progress" }) { return t.active }
-        return s.step.isEmpty ? "Sta pensando…" : s.step
+        return s.step.isEmpty ? L("Sta pensando…") : s.step
     }
 
     private func elapsed(_ s: ClaudeSession, _ now: Date) -> String {

@@ -86,7 +86,7 @@ final class SpotifyManager: NSObject, ObservableObject {
     }
 
     @objc private func spotifyChanged(_ note: Notification) {
-        guard !mediaActive else { return }    // c'è già "In riproduzione" di macOS
+        guard !mediaActive else { return }    // c'è già L("In riproduzione") di macOS
         let info = note.userInfo ?? [:]
         let state = info["Player State"] as? String ?? ""
         let durationMs = (info["Duration"] as? NSNumber)?.doubleValue ?? 0

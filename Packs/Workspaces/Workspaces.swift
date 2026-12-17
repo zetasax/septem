@@ -24,10 +24,10 @@ struct WSSpace: Codable, Identifiable, Equatable {
     var collapsed: Bool? = nil     // salvate nascoste (clic sul nome dello spazio)
 
     static let normale = WSSpace(id: UUID(uuidString: "5E97E000-5EC2-4E70-8000-000000000001") ?? UUID(),
-                                 name: "Normale", symbol: "globe", colorHex: nil, separateData: false)
+                                 name: L("Normale"), symbol: "globe", colorHex: nil, separateData: false)
     // Stesso identificativo dello "spazio segreto" di prima: gli accessi fatti restano.
     static let privata = WSSpace(id: UUID(uuidString: "5E97E000-5EC2-4E70-8000-000000000002") ?? UUID(),
-                                 name: "Privata", symbol: "eye.slash.fill", colorHex: nil, separateData: true)
+                                 name: L("Privata"), symbol: "eye.slash.fill", colorHex: nil, separateData: true)
 }
 
 /// Tema di uno spazio: fino a 3 colori in gradiente, intensità, grana e chiaro/scuro.
@@ -68,7 +68,7 @@ final class WSTab: ObservableObject, Identifiable {
     var host: String { WSTab.host(of: url) }
     var displayTitle: String {
         if let n = customName, !n.trimmingCharacters(in: .whitespaces).isEmpty { return n }
-        return !title.isEmpty ? title : (host.isEmpty ? "Nuova scheda" : host)
+        return !title.isEmpty ? title : (host.isEmpty ? L("Nuova scheda") : host)
     }
     /// Una scheda salvata che hai portato altrove: il suo indirizzo non è più quello salvato.
     var wandered: Bool {
@@ -314,7 +314,7 @@ final class WorkspacesModel: ObservableObject {
 
     @discardableResult
     func newFolder() -> WSFolder {
-        let f = WSFolder(name: "Nuova cartella")
+        let f = WSFolder(name: L("Nuova cartella"))
         pinned[current].append(.folder(f))
         renaming = f.id
         changed()
@@ -1107,7 +1107,7 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,
                  completionHandler: @escaping (Bool) -> Void) {
         let a = NSAlert(); a.messageText = message
-        a.addButton(withTitle: "OK"); a.addButton(withTitle: "Annulla")
+        a.addButton(withTitle: "OK"); a.addButton(withTitle: L("Annulla"))
         completionHandler(a.runModal() == .alertFirstButtonReturn)
     }
 
@@ -1116,7 +1116,7 @@ final class WorkspacesWindowController: NSObject, NSWindowDelegate, WKNavigation
         let a = NSAlert(); a.messageText = prompt
         let f = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24)); f.stringValue = defaultText ?? ""
         a.accessoryView = f
-        a.addButton(withTitle: "OK"); a.addButton(withTitle: "Annulla")
+        a.addButton(withTitle: "OK"); a.addButton(withTitle: L("Annulla"))
         completionHandler(a.runModal() == .alertFirstButtonReturn ? f.stringValue : nil)
     }
 }
@@ -1452,7 +1452,7 @@ struct WSTabList: View {
     @ViewBuilder private var pinnedSection: some View {
         if model.pinned[space].isEmpty {
             WSDropZone(height: 54, actions: actions, target: .pinned(before: nil),
-                       label: "Trascina qui una scheda per salvarla")
+                       label: L("Trascina qui una scheda per salvarla"))
                 .padding(.bottom, 4)
         } else {
             ForEach(model.pinned[space]) { node in
@@ -1651,7 +1651,7 @@ struct WSTabRow: View {
                         .frame(width: 16, height: 16).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(pinned ? "Chiudi (resta salvata)" : "Chiudi")
+                .help(pinned ? L("Chiudi (resta salvata)") : L("Chiudi"))
             }
         }
         .padding(.horizontal, 8)
@@ -1697,8 +1697,8 @@ struct WSTabRow: View {
             Button("Nuova cartella  ⇧⌘N") { actions.newFolder() }
             #if WORKSPACESPRO
             Divider()
-            Button(model.isFavorite(tab) ? "Togli dai preferiti" : "Aggiungi ai preferiti") { actions.command("favorite:\(tab.id.uuidString)") }
-            Button(inSplit ? "Togli dallo schermo diviso" : "Affianca alla scheda attuale  ⌥clic") { actions.command("split:\(tab.id.uuidString)") }
+            Button(model.isFavorite(tab) ? "Togli dai preferiti" : L("Aggiungi ai preferiti")) { actions.command("favorite:\(tab.id.uuidString)") }
+            Button(inSplit ? L("Togli dallo schermo diviso") : L("Affianca alla scheda attuale  ⌥clic")) { actions.command("split:\(tab.id.uuidString)") }
             if model.count > 1 {
                 Menu("Sposta nello spazio") {
                     ForEach(0..<model.count, id: \.self) { i in
@@ -1776,7 +1776,7 @@ struct WSStartPage: View {
 
     private static var hints: String {
         #if WORKSPACESPRO
-        return "⌘K barra comandi · ⌘T nuova scheda · ⌘D salva in alto · ⌥clic affianca · Ctrl+1…9 spazi · ⌥⌘N finestrina"
+        return L("⌘K barra comandi · ⌘T nuova scheda · ⌘D salva in alto · ⌥clic affianca · Ctrl+1…9 spazi · ⌥⌘N finestrina")
         #else
         return "⌘L indirizzo · ⌘T nuova scheda · ⌘D salva in alto · ⇧⌘N cartella · Ctrl+1 / Ctrl+2 cambia pagina"
         #endif

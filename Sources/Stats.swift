@@ -146,7 +146,7 @@ struct StatsSummary {
     var hours: [HourPoint] = []
     var contexts: [ContextPoint] = []
     var streak = 0
-    var persona = Persona(emoji: "🌱", title: "Appena iniziato", text: "Ascolta un po' di musica e qui comparirà il tuo profilo.")
+    var persona = Persona(emoji: "🌱", title: L("Appena iniziato"), text: L("Ascolta un po' di musica e qui comparirà il tuo profilo."))
 
     init(plays all: [PlayRecord], range: StatsRange, now: Date = Date()) {
         let cal = Calendar.current
@@ -173,7 +173,7 @@ struct StatsSummary {
             ctx[p.context, default: 0] += p.seconds / 60
         }
         topTracks = byTrack.values.map { $0.0 }.sorted { $0.seconds > $1.seconds }.prefix(10).map { $0 }
-        topArtists = byArtist.map { RankItem(id: $0.key, title: $0.key, subtitle: "\($0.value.1) ascolti", seconds: $0.value.0, plays: $0.value.1) }
+        topArtists = byArtist.map { RankItem(id: $0.key, title: $0.key, subtitle: L("\($0.value.1) ascolti"), seconds: $0.value.0, plays: $0.value.1) }
             .sorted { $0.seconds > $1.seconds }.prefix(10).map { $0 }
         hours = hourBuckets.enumerated().map { HourPoint(id: $0.offset, minutes: $0.element) }
         let order = ["lezione", "ora buca", "pausa", "fuori scuola", "weekend"]
@@ -211,21 +211,21 @@ struct StatsSummary {
         let lessonShare = (ctx["lezione"] ?? 0) / max(totalMin, 1)
         let freeShare = (ctx["ora buca"] ?? 0) / max(totalMin, 1)
         if totalMin < 20 {
-            persona = Persona(emoji: "🌱", title: "Appena iniziato", text: "Ascolta un po' di musica e qui comparirà il tuo profilo.")
+            persona = Persona(emoji: "🌱", title: L("Appena iniziato"), text: L("Ascolta un po' di musica e qui comparirà il tuo profilo."))
         } else if lessonShare > 0.3 {
-            persona = Persona(emoji: "😎", title: "Ribelle in classe", text: "Il \(Int(lessonShare * 100))% della tua musica passa durante le lezioni. Non diremo niente ai prof.")
+            persona = Persona(emoji: "😎", title: L("Ribelle in classe"), text: "Il \(Int(lessonShare * 100))% della tua musica passa durante le lezioni. Non diremo niente ai prof.")
         } else if freeShare > 0.3 {
-            persona = Persona(emoji: "👑", title: "Re delle ore buche", text: "Le ore buche sono il tuo palco: \(Int(freeShare * 100))% degli ascolti.")
+            persona = Persona(emoji: "👑", title: L("Re delle ore buche"), text: "Le ore buche sono il tuo palco: \(Int(freeShare * 100))% degli ascolti.")
         } else if peak >= 22 || peak < 5 {
-            persona = Persona(emoji: "🌙", title: "Nottambulo", text: "Il tuo picco è alle \(peak):00. La notte suona meglio, vero?")
+            persona = Persona(emoji: "🌙", title: "Nottambulo", text: L("Il tuo picco è alle \(peak):00. La notte suona meglio, vero?"))
         } else if peak < 9 {
-            persona = Persona(emoji: "🌅", title: "Mattiniero", text: "Parti forte: il picco di ascolto è alle \(peak):00.")
+            persona = Persona(emoji: "🌅", title: "Mattiniero", text: L("Parti forte: il picco di ascolto è alle \(peak):00."))
         } else if uniqueTracks > 0 && Double(plays) / Double(uniqueTracks) >= 3 {
-            persona = Persona(emoji: "🔁", title: "Fedele al loop", text: "In media riascolti ogni brano \(String(format: "%.1f", Double(plays) / Double(uniqueTracks))) volte.")
+            persona = Persona(emoji: "🔁", title: L("Fedele al loop"), text: "In media riascolti ogni brano \(String(format: "%.1f", Double(plays) / Double(uniqueTracks))) volte.")
         } else if uniqueArtists >= 40 {
-            persona = Persona(emoji: "🧭", title: "Esploratore", text: "\(uniqueArtists) artisti diversi: non ti fermi mai.")
+            persona = Persona(emoji: "🧭", title: "Esploratore", text: L("\(uniqueArtists) artisti diversi: non ti fermi mai."))
         } else {
-            persona = Persona(emoji: "🎧", title: "Groove costante", text: "Ascolti con regolarità, picco alle \(peak):00.")
+            persona = Persona(emoji: "🎧", title: L("Groove costante"), text: L("Ascolti con regolarità, picco alle \(peak):00."))
         }
     }
 }

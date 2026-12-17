@@ -102,7 +102,7 @@ enum Theme {
     static let spring = Animation.spring(response: 0.42, dampingFraction: 0.8, blendDuration: 0)
     static let snappy = Animation.spring(response: 0.3, dampingFraction: 0.86, blendDuration: 0)
     static let spotifyGreen = Color(hex: "#1DB954")
-    static let it = Locale(identifier: "it_IT")
+    static var it: Locale { Lingua.locale }
 }
 
 extension Color {
@@ -149,9 +149,9 @@ enum Fmt {
     /// "23 min", "1 h 05 min"
     static func countdown(_ seconds: TimeInterval) -> String {
         let m = max(0, Int((seconds / 60).rounded(.up)))
-        if m < 60 { return "\(m) min" }
+        if m < 60 { return L("\(m) min") }
         let h = m / 60, r = m % 60
-        return r == 0 ? "\(h) h" : "\(h) h \(r) min"
+        return r == 0 ? "\(h) h" : L("\(h) h \(r) min")
     }
 
     /// Compact form for the notch wings: "23'", "1h05"
@@ -168,18 +168,18 @@ enum Fmt {
 
     static func listening(_ seconds: Double) -> String {
         let m = Int(seconds / 60)
-        if m < 60 { return "\(m) min" }
+        if m < 60 { return L("\(m) min") }
         return "\(m / 60) h \(m % 60) min"
     }
 
     /// "oggi 10:25", "domani 08:45", "giovedì 12:10"
     static func relativeDay(_ d: Date, now: Date = Date()) -> String {
         let cal = Calendar.current
-        if cal.isDate(d, inSameDayAs: now) { return "oggi \(time(d))" }
+        if cal.isDate(d, inSameDayAs: now) { return L("oggi \(time(d))") }
         if let tomorrow = cal.date(byAdding: .day, value: 1, to: now), cal.isDate(d, inSameDayAs: tomorrow) {
-            return "domani \(time(d))"
+            return L("domani \(time(d))")
         }
-        return "\(weekday(d)) \(time(d))"
+        return L("\(weekday(d)) \(time(d))")
     }
 }
 

@@ -1,5 +1,7 @@
 import AppKit
 
+Lingua.allinea()
+
 // Entry point. Septem is an "agent" app (LSUIElement): no Dock icon, lives in the notch + menu bar.
 // Avviato da Claude con --mcp diventa solo un piccolo server MCP (niente finestre) e finisce qui.
 if CommandLine.arguments.contains("--mcp") {

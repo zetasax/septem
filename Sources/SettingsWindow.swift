@@ -90,7 +90,7 @@ struct GeneralSettings: View {
                 Toggle("Widget scadenze sulla scrivania (★ per segnare le importanti)", isOn: $deadlinesWidget)
                 Toggle("Prossima scadenza sulla schermata di blocco", isOn: $lockTasks)
                 HStack {
-                    Text(managebacStatus.isEmpty ? "Non collegato" : managebacStatus).font(.caption).foregroundStyle(.secondary)
+                    Text(managebacStatus.isEmpty ? L("Non collegato") : managebacStatus).font(.caption).foregroundStyle(.secondary)
                     Spacer()
                     Button("Aggiorna ora") { ManageBacStore.shared.refresh() }.disabled(managebacURL.isEmpty)
                 }
@@ -105,7 +105,7 @@ struct GeneralSettings: View {
                     .disabled(!claudeTab)
                 #if MCP
                 HStack {
-                    Text(ClaudeConnector.isConnected ? "Septem MCP collegato a Claude" : "Septem MCP non collegato")
+                    Text(ClaudeConnector.isConnected ? L("Septem MCP collegato a Claude") : L("Septem MCP non collegato"))
                     Spacer()
                     if ClaudeConnector.isConnected {
                         Button("Scollega") { try? ClaudeConnector.disconnect(); UserDefaults.standard.set("local", forKey: "claudeMode") }
@@ -129,6 +129,7 @@ struct GeneralSettings: View {
             GitHubSettingsSection()
             #endif
             UpdateSettingsSection()
+            LanguageSettingsSection()
             Section("Sistema") {
                 Toggle("Apri Septem al login (sempre attivo)", isOn: Binding(
                     get: { loginEnabled },
@@ -136,9 +137,9 @@ struct GeneralSettings: View {
                         do {
                             if v { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
                             loginMessage = SMAppService.mainApp.status == .requiresApproval
-                                ? "Approva Septem in Impostazioni di Sistema › Generali › Elementi login." : nil
+                                ? L("Approva Septem in Impostazioni di Sistema › Generali › Elementi login.") : nil
                         } catch {
-                            loginMessage = "Non è stato possibile (forse bloccato dalla scuola): \(error.localizedDescription)"
+                            loginMessage = L("Non è stato possibile (forse bloccato dalla scuola): \(error.localizedDescription)")
                         }
                         loginEnabled = SMAppService.mainApp.status == .enabled
                     }))
@@ -153,7 +154,7 @@ struct GeneralSettings: View {
         }
         .formStyle(.grouped)
         .onAppear { loginEnabled = SMAppService.mainApp.status == .enabled }
-        .confirmationDialog("Cancellare tutte le statistiche?", isPresented: confirmResetState.projectedValue) {
+        .confirmationDialog(L("Cancellare tutte le statistiche?"), isPresented: confirmResetState.projectedValue) {
             Button("Cancella", role: .destructive) { stats.resetAll() }
         }
     }
@@ -167,7 +168,7 @@ struct TimetableEditor: View {
     private var editing: String? { get { editingState.wrappedValue } nonmutating set { editingState.wrappedValue = newValue } }
     private let confirmResetState = State<Bool>(initialValue: false)
     private var confirmReset: Bool { get { confirmResetState.wrappedValue } nonmutating set { confirmResetState.wrappedValue = newValue } }
-    private let days = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì"]
+    private let days = [L("Lunedì"), L("Martedì"), L("Mercoledì"), L("Giovedì"), L("Venerdì")]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -201,7 +202,7 @@ struct TimetableEditor: View {
                 Button("Ripristina orario iniziale…") { confirmReset = true }
             }
         }
-        .confirmationDialog("Ripristinare l'orario originale?", isPresented: confirmResetState.projectedValue) {
+        .confirmationDialog(L("Ripristinare l'orario originale?"), isPresented: confirmResetState.projectedValue) {
             Button("Ripristina", role: .destructive) { schedule.resetToDefault() }
         }
     }
@@ -213,7 +214,7 @@ struct TimetableEditor: View {
         let isBreak = entry?.kind == .breakTime || (entry == nil && slot.isBreak)
         let title: String = {
             if let entry {
-                return entry.kind == .breakTime ? (entry.subject.isEmpty ? "Pausa" : entry.subject) : (sub?.name ?? entry.subject)
+                return entry.kind == .breakTime ? (entry.subject.isEmpty ? L("Pausa") : entry.subject) : (sub?.name ?? entry.subject)
             }
             return slot.isBreak ? slot.breakName : "—"
         }()
@@ -508,7 +509,7 @@ struct CustomizeSettings: View {
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     let e = Estimate(Estimate.closed(choice))
-                    Text("Peso stimato: \(e.sizeText) · Batteria: \(e.energyText)").font(.caption.weight(.semibold))
+                    Text(L("Peso stimato: \(e.sizeText) · Batteria: \(e.energyText)")).font(.caption.weight(.semibold))
                     Text("Septem contiene solo il codice dei moduli che scegli. Quando togli un modulo il suo codice viene cancellato dal Mac e l'app si ricompila senza; i suoi dati (in ~/Library/Application Support/Septem) restano, così se lo rimetti ritrovi tutto. Per aggiungerne uno Septem scarica solo quello che serve. Ci vuole circa un minuto e poi si riapre da solo.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
@@ -542,8 +543,8 @@ extension CustomizeSettings {
 
     var applyTitle: String {
         var parts: [String] = []
-        if !adding.isEmpty { parts.append("aggiungi \(adding.count)") }
-        if !removing.isEmpty { parts.append("togli \(removing.count)") }
+        if !adding.isEmpty { parts.append(L("aggiungi \(adding.count)")) }
+        if !removing.isEmpty { parts.append(L("togli \(removing.count)")) }
         return "Applica (" + parts.joined(separator: ", ") + ")"
     }
 
@@ -552,9 +553,9 @@ extension CustomizeSettings {
         if f.installed && on {
             tag("installato", 0.12)
         } else if f.installed && !on {
-            tag("da togliere", 0.25).foregroundStyle(.red)
+            tag(L("da togliere"), 0.25).foregroundStyle(.red)
         } else if !f.installed && on {
-            tag("da aggiungere", 0.25).foregroundStyle(.green)
+            tag(L("da aggiungere"), 0.25).foregroundStyle(.green)
         }
     }
 
@@ -656,7 +657,7 @@ struct Estimate {
     var energyText: String {
         switch energyScore {
         case ..<1.5: return "minimo"
-        case ..<2.2: return "molto basso"
+        case ..<2.2: return L("molto basso")
         case ..<3: return "basso"
         default: return "medio"
         }
@@ -667,7 +668,7 @@ struct Estimate {
 /// Impostazioni › Scuola: la data degli esami per il conto alla rovescia nel notch.
 struct ExamSettingsRows: View {
     @AppStorage(ExamCountdown.dateKey) var date: Double = 0
-    @AppStorage(ExamCountdown.labelKey) var label = "Esami IB"
+    @AppStorage(ExamCountdown.labelKey) var label = L("Esami IB")
 
     var body: some View {
         Toggle("Conto alla rovescia per gli esami", isOn: Binding(
@@ -689,7 +690,7 @@ struct ExamSettingsRows: View {
                 get: { Date(timeIntervalSince1970: date) },
                 set: { date = $0.timeIntervalSince1970 }), displayedComponents: .date)
             TextField("Nome", text: $label)
-            Text(ExamCountdown.text() ?? "La data è già passata").font(.caption).foregroundStyle(.secondary)
+            Text(ExamCountdown.text() ?? L("La data è già passata")).font(.caption).foregroundStyle(.secondary)
         }
     }
 }
@@ -702,12 +703,12 @@ enum Uninstaller {
     static func ask() {
         NSApp.activate()
         let a = NSAlert()
-        a.messageText = "Disinstallare Septem?"
-        a.informativeText = "Septem va nel Cestino e non si apre più al login. Se vuoi, cancello anche orario, compiti, statistiche e impostazioni: altrimenti restano, e se lo reinstalli ritrovi tutto."
+        a.messageText = L("Disinstallare Septem?")
+        a.informativeText = L("Septem va nel Cestino e non si apre più al login. Se vuoi, cancello anche orario, compiti, statistiche e impostazioni: altrimenti restano, e se lo reinstalli ritrovi tutto.")
         a.alertStyle = .warning
-        a.addButton(withTitle: "Disinstalla e tieni i dati")
-        a.addButton(withTitle: "Disinstalla e cancella i dati")
-        a.addButton(withTitle: "Annulla")
+        a.addButton(withTitle: L("Disinstalla e tieni i dati"))
+        a.addButton(withTitle: L("Disinstalla e cancella i dati"))
+        a.addButton(withTitle: L("Annulla"))
         switch a.runModal() {
         case .alertFirstButtonReturn: run(removeData: false)
         case .alertSecondButtonReturn: run(removeData: true)
@@ -734,5 +735,38 @@ enum Uninstaller {
         NSWorkspace.shared.recycle(items) { _, _ in
             DispatchQueue.main.async { NSApp.terminate(nil) }
         }
+    }
+}
+
+
+// MARK: - Lingua
+
+struct LanguageSettingsSection: View {
+    private let choiceState = State<String>(initialValue: Lingua.scelta)
+    private var choice: String { get { choiceState.wrappedValue } nonmutating set { choiceState.wrappedValue = newValue } }
+
+    var body: some View {
+        Section(L("Lingua")) {
+            Picker(L("Lingua"), selection: choiceState.projectedValue) {
+                Text(L("Automatica (come il Mac)")).tag("auto")
+                Text("Italiano").tag("it")
+                Text("English").tag("en")
+            }
+            if choice != Lingua.scelta {
+                Text(L("Septem si riapre per cambiare lingua.")).font(.caption).foregroundStyle(.secondary)
+                Button(L("Cambia lingua e riapri")) { LanguageSettingsSection.riapri(choice) }
+            }
+        }
+    }
+
+    static func riapri(_ v: String) {
+        Lingua.imposta(v)
+        UserDefaults.standard.synchronize()
+        let path = Bundle.main.bundlePath
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", path]
+        try? p.run()
+        NSApp.terminate(nil)
     }
 }

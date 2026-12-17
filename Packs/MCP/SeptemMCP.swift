@@ -341,11 +341,11 @@ enum ClaudeConnector {
                 return
             }
             if stillOpen {
-                completion("Chiudi Claude con ⌘Q e riaprilo: poi Septem sarà collegato.")
+                completion(L("Chiudi Claude con ⌘Q e riaprilo: poi Septem sarà collegato."))
                 try? connect()
                 return
             }
-            do { try connect() } catch { completion("Non riesco a scrivere la configurazione di Claude: \(error.localizedDescription)"); return }
+            do { try connect() } catch { completion(L("Non riesco a scrivere la configurazione di Claude: \(error.localizedDescription)")); return }
             if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: ClaudeMonitor.bundleID) {
                 NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
             }
