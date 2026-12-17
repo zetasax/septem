@@ -28,8 +28,13 @@ mkdir -p "${SUPPORT}"
 # Una sola installazione alla volta: due insieme si cancellerebbero i file a vicenda.
 LOCK="${SUPPORT}/install.lock"
 if ! mkdir "${LOCK}" 2>/dev/null; then
-  if [ -f "${LOCK}/pid" ] && kill -0 "$(cat "${LOCK}/pid")" 2>/dev/null; then
+  # È davvero in corso solo se quel processo esiste ancora, è un'installazione (bash)
+  # e il blocco ha meno di 20 minuti: altrimenti è rimasto da una volta interrotta.
+  OLD_PID="$(cat "${LOCK}/pid" 2>/dev/null || true)"
+  FRESH="$(find "${LOCK}" -maxdepth 0 -mmin -20 2>/dev/null || true)"
+  if [ -n "${OLD_PID}" ] && [ -n "${FRESH}" ] && ps -p "${OLD_PID}" -o command= 2>/dev/null | grep -q "bash"; then
     echo "❌ C'è già un'installazione di Septem in corso: aspetta che finisca (circa un minuto)."
+    echo "   Se sei sicuro di no, scrivi:  rm -rf ~/Library/Application\\ Support/Septem/install.lock  e riprova."
     rm -rf "${TMP}"
     exit 1
   fi
