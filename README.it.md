@@ -48,6 +48,8 @@ Septem non è un'app gigante con tutto dentro. C'è un **Core** sempre incluso e
 
 La prima volta si apre l'**installer di Septem**: scegli **Studente IB**, **Developer** oppure **Personalizza** (accendi le funzioni una per una). Mentre scegli ti dice quanto peserà l'app e quanta batteria userà. Poi scegli i tuoi **due colori**: valgono per finestre, pulsanti e widget (il notch resta sempre nero, così sembra parte della fotocamera).
 
+Septem parla **italiano e inglese**: scegli la lingua nell'installer, o dopo in Septem › Impostazioni › Lingua.
+
 | Modulo | Cosa fa | Studente IB | Developer |
 |---|---|:-:|:-:|
 | **Core** | Notch con musica da qualsiasi app, statistiche, musica sul blocco schermo, batteria, aggiornamenti | ✓ | ✓ |

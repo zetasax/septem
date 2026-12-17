@@ -42,7 +42,7 @@ The Septem installer opens: pick **Student**, **Developer** or **Customise** and
 
 Updates install themselves: a small prompt under the notch lets you choose **Update now** or **Later** (it then updates while you're away from the Mac).
 
-> 🇮🇹 The app's interface is currently in **Italian**. An English version is on the way: [open an issue](https://github.com/zetasax/septem/issues) if you want to help translate.
+> 🌍 Septem speaks **English and Italian**. Pick the language in the installer, or later in Septem › Settings › Language. Want another language? [Open an issue](https://github.com/zetasax/septem/issues) and help translate.
 
 ## What it does
 
