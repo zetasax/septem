@@ -114,6 +114,9 @@ Il browser di Septem: **due pagine nella stessa finestra**. Da una parte la scuo
 
 <p align="center"><img src="docs/workspaces.png" alt="Workspaces" width="900"></p>
 
+### Focus · *Studente IB*
+Un timer di studio che vive nel notch: **25 minuti di concentrazione e 5 di pausa**, con una pausa lunga ogni 4 giri (i tempi li scegli tu in Impostazioni › Focus). Mentre gira, ai lati del notch vedi quanto manca; a fine giro il notch ti avvisa. Nella scheda trovi i minuti studiati oggi e una barretta per ogni giorno della settimana. Si avvia anche con **⌃⌥F** da qualsiasi app o dal menu di Septem, e se vuoi mette in pausa la musica. Septem si sveglia una volta al minuto, solo mentre il timer gira.
+
 ### Claude nel notch · *Developer*
 Se usi l'app **Claude**, il notch capisce **da solo** quando sta lavorando (anche nel cloud, **zero token**: guarda solo l'attività dell'app) e ti avvisa quando ha finito. Per le task che girano sul Mac ti mostra anche a che passaggio sono, la lista dei passaggi, i file toccati e un grafico dell'attività. Quando ha finito o ti aspetta, te lo dice. La scheda compare solo mentre Claude è aperto e funziona da sola, senza installare niente.
 
@@ -135,7 +138,7 @@ Scrivi il tuo nome utente in **Impostazioni › GitHub** e nel notch compare una
 
 ## Aggiornare
 
-Dal logo di Septem nella barra in alto → **Aggiorna Septem…** (Septem ti avvisa anche nel notch quando esce una versione nuova). Oppure rilancia la riga dell'installazione.
+Quando esce una versione nuova compare una finestrella sotto il notch: **Aggiorna ora** la installa in circa un minuto, **Più tardi** la installa da sola quando non usi il Mac per qualche minuto. Dopo l'aggiornamento il notch ti dice cosa c'è di nuovo. Puoi fare tutto anche da **Impostazioni › Aggiornamenti** (lì c'è anche l'opzione per aggiornare sempre da solo) o dal menu di Septem → **Aggiorna Septem…**. Septem controlla ogni 6 ore con una richiesta piccolissima a GitHub.
 
 **I tuoi dati restano sempre**: orario, compiti, statistiche e impostazioni stanno in `~/Library/Application Support/Septem`, non dentro l'app.
 
