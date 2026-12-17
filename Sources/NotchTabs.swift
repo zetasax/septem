@@ -186,7 +186,8 @@ struct SchoolTab: View {
 
     private func idleText(_ st: ScheduleStatus, _ now: Date) -> (String, String, String) {
         let pending = homework.pending.count
-        let hw = pending > 0 ? " · \(pending) compiti da fare" : ""
+        var hw = pending > 0 ? " · \(pending) compiti da fare" : ""
+        if let exam = ExamCountdown.text(now) { hw += " · \(exam)" }
         switch st.phase {
         case .beforeSchool:
             return ("☀️", "Buongiorno", "Si comincia alle \(st.todayLessons.first.map { Fmt.time($0.start) } ?? "")\(hw)")
@@ -570,6 +571,34 @@ final class VisualizerNSView: NSView {
             } else {
                 b.transform = CATransform3DMakeScale(1, 0.22, 1)
             }
+        }
+    }
+}
+
+
+// MARK: - Conto alla rovescia per gli esami (Impostazioni › Scuola)
+
+enum ExamCountdown {
+    static let dateKey = "examDate"     // secondi dal 1970, 0 = nessuna data
+    static let labelKey = "examLabel"   // "Esami IB"
+
+    static var date: Date? {
+        let t = UserDefaults.standard.double(forKey: dateKey)
+        return t > 0 ? Date(timeIntervalSince1970: t) : nil
+    }
+
+    /// "Esami IB tra 127 giorni", "Esami IB domani", "Esami IB oggi". Niente se la data è passata o non c'è.
+    static func text(_ now: Date = Date()) -> String? {
+        guard let d = date else { return nil }
+        let cal = Calendar.current
+        let days = cal.dateComponents([.day], from: cal.startOfDay(for: now), to: cal.startOfDay(for: d)).day ?? -1
+        guard days >= 0 else { return nil }
+        let label = (UserDefaults.standard.string(forKey: labelKey) ?? "").trimmingCharacters(in: .whitespaces)
+        let name = label.isEmpty ? "Esami IB" : label
+        switch days {
+        case 0: return "\(name) oggi, in bocca al lupo"
+        case 1: return "\(name) domani"
+        default: return "\(name) tra \(days) giorni"
         }
     }
 }

@@ -77,6 +77,7 @@ struct GeneralSettings: View {
                 Toggle("Metti in pausa Spotify quando inizia una lezione", isOn: $autoPause)
                 Toggle("Widget orario sulla scrivania", isOn: $desktopWidget)
                 Toggle("Countdown nella barra dei menu", isOn: $menuBarCountdown)
+                ExamSettingsRows()
             }
             #endif
             #if MANAGEBAC
@@ -656,6 +657,37 @@ struct Estimate {
         case ..<2.2: return "molto basso"
         case ..<3: return "basso"
         default: return "medio"
+        }
+    }
+}
+
+
+/// Impostazioni › Scuola: la data degli esami per il conto alla rovescia nel notch.
+struct ExamSettingsRows: View {
+    @AppStorage(ExamCountdown.dateKey) var date: Double = 0
+    @AppStorage(ExamCountdown.labelKey) var label = "Esami IB"
+
+    var body: some View {
+        Toggle("Conto alla rovescia per gli esami", isOn: Binding(
+            get: { date > 0 },
+            set: { on in
+                if on {
+                    // Primo giorno di maggio dell'anno scolastico in corso (si cambia qui sotto).
+                    let cal = Calendar.current
+                    let now = Date()
+                    var y = cal.component(.year, from: now)
+                    if cal.component(.month, from: now) > 5 { y += 1 }
+                    date = (cal.date(from: DateComponents(year: y, month: 5, day: 1)) ?? now).timeIntervalSince1970
+                } else {
+                    date = 0
+                }
+            }))
+        if date > 0 {
+            DatePicker("Data", selection: Binding(
+                get: { Date(timeIntervalSince1970: date) },
+                set: { date = $0.timeIntervalSince1970 }), displayedComponents: .date)
+            TextField("Nome", text: $label)
+            Text(ExamCountdown.text() ?? "La data è già passata").font(.caption).foregroundStyle(.secondary)
         }
     }
 }
