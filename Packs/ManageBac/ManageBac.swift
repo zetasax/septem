@@ -286,7 +286,7 @@ final class DeadlinesWidgetController: ObservableObject {
             .onPreferenceChange(StarRectsKey.self) { [weak self] r in
                 MainActor.assumeIsolated { self?.starRects = r }
             }
-            .onPreferenceChange(NoDragRectKey.self) { r in MainActor.assumeIsolated { hostRef?.noDragRects = r } })))
+            .onPreferenceChange(NoDragRectKey.self) { r in MainActor.assumeIsolated { hostRef?.noDragRects = r } }))
         hostRef = host
         host.canDrag = { [weak self] in self?.editing == true }
         host.sizingOptions = []

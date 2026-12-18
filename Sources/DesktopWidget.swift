@@ -65,7 +65,7 @@ final class DesktopWidgetController: ObservableObject {
         var hostRef: DragHostingView<AnyView>?
         let host = DragHostingView(rootView: AnyView(DesktopWidgetView(controller: self, schedule: schedule,
                                                                        spotify: spotify, homework: homework)
-            .onPreferenceChange(NoDragRectKey.self) { r in MainActor.assumeIsolated { hostRef?.noDragRects = r } })))
+            .onPreferenceChange(NoDragRectKey.self) { r in MainActor.assumeIsolated { hostRef?.noDragRects = r } }))
         hostRef = host
         host.canDrag = { [weak self] in self?.editing == true }
         host.sizingOptions = []
