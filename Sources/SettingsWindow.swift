@@ -5,6 +5,7 @@ import ServiceManagement
 struct SettingsView: View {
     @ObservedObject var schedule: ScheduleModel
     @ObservedObject var stats: StatsStore
+    @ObservedObject var importCenter = TimetableImportCenter.shared
 
     var body: some View {
         TabView {
@@ -26,6 +27,9 @@ struct SettingsView: View {
         .padding(16)
         .frame(minWidth: 860, minHeight: 640)
         .septemWindowStyle()
+        .sheet(isPresented: $importCenter.showing) {
+            TimetableImportView(schedule: schedule) { importCenter.showing = false }
+        }
     }
 }
 
@@ -199,6 +203,15 @@ struct TimetableEditor: View {
                 Text("Clic su una casella per cambiarla. Le modifiche si salvano da sole.")
                     .font(.caption).foregroundStyle(.secondary)
                 Spacer()
+                Button {
+                    TimetableImportCenter.shared.open()
+                } label: { Label(L("Importa da foto…"), systemImage: "camera.viewfinder") }
+                Menu {
+                    Button(L("Copia come testo")) { TimetableShare.copy(schedule.timetable) }
+                    Button(L("Salva come file…")) { TimetableShare.save(schedule.timetable) }
+                } label: { Label(L("Condividi"), systemImage: "square.and.arrow.up") }
+                .fixedSize()
+                .disabled(schedule.timetable.entries.isEmpty)
                 Button("Ripristina orario iniziale…") { confirmReset = true }
             }
         }

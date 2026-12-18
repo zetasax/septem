@@ -98,6 +98,8 @@ enum SeptemMCP {
        "inputSchema": {"type": "object", "properties": {"days": {"type": "integer"}}}},
       {"name": "septem_add_homework", "description": "Aggiunge un compito in Septem.",
        "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}, "subject": {"type": "string"}}, "required": ["text"]}},
+      {"name": "septem_set_timetable", "description": "Proposes a new school timetable to the user (for example read from a photo). Write it in the Septem format: first line 'SEPTEM TIMETABLE 1', then one line per lesson 'DAY HH:MM-HH:MM | Subject | Teacher | Room' (DAY = Mon..Fri, 24h times, a double lesson = one line per period, empty fields allowed), breaks as 'DAY HH:MM-HH:MM | BREAK | name' or 'ALL ...' if every day. Septem checks it and opens a preview: nothing changes until the user confirms. If it returns errors, fix them and call again.",
+       "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}},
       {"name": "septem_notify", "description": "Messaggio breve nel notch dell'utente.",
        "inputSchema": {"type": "object", "properties": {"title": {"type": "string"}, "subtitle": {"type": "string"}}, "required": ["title"]}}
     """#
@@ -116,6 +118,9 @@ enum SeptemMCP {
         case "septem_add_homework":
             guard let text = a["text"] as? String, !text.isEmpty else { return ("Manca il testo del compito.", true) }
             return addHomework(text, subject: a["subject"] as? String)
+        case "septem_set_timetable":
+            guard let text = a["text"] as? String, !text.isEmpty else { return ("Missing text.", true) }
+            return setTimetable(text)
         case "septem_notify":
             post(["action": "message", "title": a["title"] as? String ?? "", "subtitle": a["subtitle"] as? String ?? ""])
             return (appRunning ? "Messaggio mostrato nel notch." : "Septem non è aperto: il messaggio non è stato mostrato.", false)
@@ -157,6 +162,22 @@ enum SeptemMCP {
     }
 
     // MARK: Orario
+
+    private static func setTimetable(_ text: String) -> (String, Bool) {
+        let r = TimetableText.parse(text, existing: timetable())
+        let fatal = r.issues.filter(\.fatal)
+        if r.timetable == nil || !fatal.isEmpty {
+            let list = (fatal.isEmpty ? r.issues : fatal).map { ($0.line.map { "line \($0): " } ?? "") + $0.text }
+            return ("The timetable has errors, nothing was changed:\n" + list.joined(separator: "\n"), true)
+        }
+        try? text.write(to: Storage.url(TimetableImportCenter.inboxFile), atomically: true, encoding: .utf8)
+        post(["action": "timetable"])
+        let warn = r.issues.map { "- " + $0.text }.joined(separator: "\n")
+        let head = "\(r.lessons) lessons ready. " + (appRunning
+            ? "Septem opened the preview: the user has to press \"Replace timetable\" to save it."
+            : "Septem is closed: the preview will appear when the user opens Septem › Settings › Timetable › Import.")
+        return (warn.isEmpty ? head : head + "\nTo check:\n" + warn, false)
+    }
 
     private static let it = Locale(identifier: "it_IT")
 
@@ -272,6 +293,8 @@ final class MCPBridge {
             showMessage?(msg["title"] as? String ?? "", msg["subtitle"] as? String ?? "")
         case "homework":
             if let t = msg["text"] as? String { homework?.add(t, subject: msg["subject"] as? String ?? "") }
+        case "timetable":
+            TimetableImportCenter.shared.openInbox()
         default: break
         }
     }

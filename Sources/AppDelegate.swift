@@ -29,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var warnedLessonId: String?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        TimetableImportCenter.shared.openSettings = { [weak self] in self?.openSettings() }
         Prefs.register()
 
         stats.contextProvider = { [weak self] date in self?.schedule.context(at: date) ?? L("fuori scuola") }

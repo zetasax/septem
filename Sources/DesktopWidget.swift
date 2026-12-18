@@ -35,6 +35,7 @@ final class DesktopWidgetController: ObservableObject {
     func toggleEditing() {
         guard let w = window else { return }
         editing.toggle()
+        if editing { NSApp.activate() }
         w.ignoresMouseEvents = !editing
         w.isMovableByWindowBackground = editing
         w.level = editing ? .floating : Self.desktopLevel
@@ -61,8 +62,12 @@ final class DesktopWidgetController: ObservableObject {
         w.ignoresMouseEvents = true
         w.isReleasedWhenClosed = false
         w.animationBehavior = .none
-        let host = NSHostingView(rootView: DesktopWidgetView(controller: self, schedule: schedule,
-                                                             spotify: spotify, homework: homework))
+        var hostRef: DragHostingView<AnyView>?
+        let host = DragHostingView(rootView: AnyView(DesktopWidgetView(controller: self, schedule: schedule,
+                                                                       spotify: spotify, homework: homework)
+            .onPreferenceChange(NoDragRectKey.self) { r in MainActor.assumeIsolated { hostRef?.noDragRects = r } })))
+        hostRef = host
+        host.canDrag = { [weak self] in self?.editing == true }
         host.sizingOptions = []
         w.contentView = host
         moveObserver = NotificationCenter.default.addObserver(forName: NSWindow.didMoveNotification, object: w, queue: .main) { note in
@@ -90,6 +95,7 @@ struct DesktopWidgetView: View {
             Spacer(minLength: 0)
         }
         .frame(width: DesktopWidgetController.size.width, height: DesktopWidgetController.size.height, alignment: .top)
+        .widgetRoot()
         .environment(\.colorScheme, .dark)
     }
 
@@ -102,26 +108,14 @@ struct DesktopWidgetView: View {
             hero(st, now)
             upcoming(st, now)
             footer(st)
-            if controller.editing {
-                HStack {
-                    Text("TRASCINA PER SPOSTARE").font(.system(size: 10, weight: .semibold, design: .monospaced)).tracking(1)
-                    Spacer()
-                    Button("Fatto") { controller.toggleEditing() }
-                        .buttonStyle(.bordered).controlSize(.small)
-                }
-            }
+            if controller.editing { Color.clear.frame(height: 30) } // posto per la barra "Fatto"
         }
         .padding(18)
         .frame(width: DesktopWidgetController.size.width, alignment: .leading)
         .foregroundStyle(Palette.ink)
         .shadow(color: Palette.paper.opacity(0.6), radius: 2, x: 0, y: 1) // readable on any wallpaper
-        .background(Palette.paper.opacity(controller.editing ? 0.01 : 0)) // something to grab while moving
-        .overlay {
-            if controller.editing {
-                RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(Palette.ink.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
-            }
-        }
+        .modifier(WidgetEditFrame(editing: controller.editing) { controller.toggleEditing() })
+        .animation(Theme.snappy, value: controller.editing)
     }
 
     private func header(_ now: Date) -> some View {
@@ -231,5 +225,84 @@ struct DesktopWidgetView: View {
 
     private func label(_ text: String) -> some View {
         Text(L(text)).font(.system(size: 10, weight: .semibold, design: .monospaced)).tracking(2).opacity(0.5)
+    }
+}
+
+// MARK: - Spostare i widget (uguale per tutti i widget della scrivania)
+
+/// Vista che, in modalità "sposta", trascina tutta la finestra da qualsiasi punto del widget,
+/// tranne la barra con il tasto Fatto (che deve restare cliccabile).
+final class DragHostingView<Content: View>: NSHostingView<Content> {
+    var canDrag: () -> Bool = { false }
+    /// Zone (in alto a sinistra = 0,0) dove il clic non sposta il widget.
+    var noDragRects: [CGRect] = []
+    override var mouseDownCanMoveWindow: Bool { canDrag() }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) {
+        let p = convert(event.locationInWindow, from: nil)
+        let top = CGPoint(x: p.x, y: isFlipped ? p.y : bounds.height - p.y)
+        if canDrag(), !noDragRects.contains(where: { $0.insetBy(dx: -4, dy: -4).contains(top) }) {
+            window?.performDrag(with: event)
+        } else {
+            super.mouseDown(with: event)
+        }
+    }
+}
+
+struct NoDragRectKey: PreferenceKey {
+    static let defaultValue: [CGRect] = []
+    static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) { value += nextValue() }
+}
+
+extension View {
+    /// Spazio di coordinate della finestra del widget (serve per sapere dov'è il tasto Fatto).
+    func widgetRoot() -> some View { coordinateSpace(name: "widgetRoot") }
+}
+
+/// Barra mostrata mentre sposti un widget: stessa per tutti i widget.
+struct WidgetEditBar: View {
+    let onDone: () -> Void
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "hand.draw").font(.system(size: 11, weight: .semibold))
+            Text(L("TRASCINA PER SPOSTARE")).font(.system(size: 10, weight: .semibold, design: .monospaced)).tracking(1)
+            Spacer(minLength: 6)
+            Button(action: onDone) {
+                Text(L("Fatto")).font(.system(size: 12, weight: .semibold))
+                    .padding(.horizontal, 14).padding(.vertical, 5)
+                    .background(Capsule().fill(Palette.ink))
+                    .foregroundStyle(Palette.paper)
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut(.defaultAction)
+            .background(GeometryReader { g in
+                Color.clear.preference(key: NoDragRectKey.self, value: [g.frame(in: .named("widgetRoot"))])
+            })
+        }
+        .padding(.leading, 12).padding(.trailing, 5).padding(.vertical, 5)
+        .background(Capsule().fill(Palette.paper.opacity(0.92)))
+        .overlay(Capsule().strokeBorder(Palette.ink.opacity(0.25), lineWidth: 1))
+        .foregroundStyle(Palette.ink)
+        .shadow(color: .black.opacity(0.25), radius: 8, y: 2)
+        .transition(.opacity.combined(with: .move(edge: .bottom)))
+    }
+}
+
+/// Contorno tratteggiato e superficie da afferrare mentre sposti un widget.
+struct WidgetEditFrame: ViewModifier {
+    let editing: Bool
+    let onDone: () -> Void
+    func body(content: Content) -> some View {
+        content
+            .background(RoundedRectangle(cornerRadius: 12).fill(Palette.ink.opacity(editing ? 0.06 : 0)))
+            .overlay {
+                if editing {
+                    RoundedRectangle(cornerRadius: 12)
+                        .strokeBorder(Palette.ink.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if editing { WidgetEditBar(onDone: onDone).padding(10) }
+            }
     }
 }

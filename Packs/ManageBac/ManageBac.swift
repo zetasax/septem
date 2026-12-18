@@ -206,22 +206,6 @@ enum ICS {
     }
 }
 
-/// Vista che, in modalità "sposta", trascina tutta la finestra (la zona in basso resta per il tasto Fatto).
-final class DragHostingView<Content: View>: NSHostingView<Content> {
-    var canDrag: () -> Bool = { false }
-    override var mouseDownCanMoveWindow: Bool { canDrag() }
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override func mouseDown(with event: NSEvent) {
-        let p = convert(event.locationInWindow, from: nil)
-        let fromBottom = isFlipped ? bounds.height - p.y : p.y
-        if canDrag(), fromBottom > 48 {
-            window?.performDrag(with: event)
-        } else {
-            super.mouseDown(with: event)
-        }
-    }
-}
-
 // MARK: - Widget "Scadenze" sulla scrivania (stesso stile del widget orario)
 
 @MainActor
@@ -297,10 +281,13 @@ final class DeadlinesWidgetController: ObservableObject {
         w.ignoresMouseEvents = true
         w.isReleasedWhenClosed = false
         w.animationBehavior = .none
-        let host = DragHostingView(rootView: DeadlinesWidgetView(controller: self, schedule: schedule, store: ManageBacStore.shared)
+        var hostRef: DragHostingView<AnyView>?
+        let host = DragHostingView(rootView: AnyView(DeadlinesWidgetView(controller: self, schedule: schedule, store: ManageBacStore.shared)
             .onPreferenceChange(StarRectsKey.self) { [weak self] r in
                 MainActor.assumeIsolated { self?.starRects = r }
-            })
+            }
+            .onPreferenceChange(NoDragRectKey.self) { r in MainActor.assumeIsolated { hostRef?.noDragRects = r } })))
+        hostRef = host
         host.canDrag = { [weak self] in self?.editing == true }
         host.sizingOptions = []
         w.contentView = host
@@ -423,25 +410,16 @@ struct DeadlinesWidgetView: View {
                 Text(L("MANAGEBAC · AGGIORNATO \(Fmt.time(s))"))
                     .font(.system(size: 9, weight: .medium, design: .monospaced)).tracking(1).opacity(0.35)
             }
-            if controller.editing {
-                HStack {
-                    Text("TRASCINA PER SPOSTARE").font(.system(size: 10, weight: .semibold, design: .monospaced)).tracking(1)
-                    Spacer()
-                    Button("Fatto") { controller.toggleEditing() }.buttonStyle(.bordered).controlSize(.small)
-                }
-            }
+            if controller.editing { Color.clear.frame(height: 30) } // posto per la barra "Fatto"
         }
         .padding(18)
         .frame(width: DeadlinesWidgetController.size.width, height: DeadlinesWidgetController.size.height, alignment: .topLeading)
         .coordinateSpace(name: "deadlinesWidget")
         .foregroundStyle(Palette.ink)
         .shadow(color: Palette.paper.opacity(0.6), radius: 2, x: 0, y: 1)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Palette.ink.opacity(controller.editing ? 0.06 : 0)))
-        .overlay {
-            if controller.editing {
-                RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.ink.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
-            }
-        }
+        .modifier(WidgetEditFrame(editing: controller.editing) { controller.toggleEditing() })
+        .animation(Theme.snappy, value: controller.editing)
+        .widgetRoot()
         .environment(\.colorScheme, .dark)
     }
 
