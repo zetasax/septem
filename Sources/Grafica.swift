@@ -384,10 +384,11 @@ struct GraficaSettings: View {
             VStack(alignment: .leading, spacing: 8) {
                 TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !selected)) { ctx in
                     GraficaPreview(opzioni: GraficaPrefs.opzioni(for: l), phase: ctx.date.timeIntervalSinceReferenceDate)
-                        .scaleEffect(0.82, anchor: .top)
-                        .frame(height: 135)
+                        .scaleEffect(0.74, anchor: .topLeading)
+                        .frame(width: 380 * 0.74, height: 160 * 0.74, alignment: .topLeading)
                 }
                 .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
                 .background(RoundedRectangle(cornerRadius: 10).fill(Color(hex: "#1C1C1E")))
                 HStack {
                     Text(l.title).font(.system(size: 14, weight: .semibold))
