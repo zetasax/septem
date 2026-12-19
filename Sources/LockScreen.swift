@@ -219,13 +219,16 @@ struct LockScreenCard: View {
     @ObservedObject var controller: LockScreenController
     @ObservedObject var spotify: SpotifyManager
     @ObservedObject var schedule: ScheduleModel
+    @ObservedObject var g = Grafica.shared
 
     var body: some View { bodyContent.id(palette.version) }
 
     @ViewBuilder private var bodyContent: some View {
         ZStack {
-            background
-            if let t = spotify.track {
+            if g.ricca { backgroundPlus } else { background }
+            if let t = spotify.track, g.ricca {
+                plusContent(t)
+            } else if let t = spotify.track {
                 VStack(spacing: 14) {
                     HStack(spacing: 16) {
                         ArtworkThumb(image: spotify.artwork, size: 96, radius: 14)
@@ -237,9 +240,7 @@ struct LockScreenCard: View {
                                 Image(systemName: "music.note").font(.system(size: 9, weight: .bold))
                                 Text(spotify.isPlaying ? "IN RIPRODUZIONE" : "IN PAUSA").font(.system(size: 9, weight: .heavy))
                                 Spacer()
-                                VisualizerView(playing: spotify.isPlaying, color: NSColor(spotify.accent),
-                                               animated: Prefs.bool(Prefs.visualizer))
-                                    .frame(width: 18, height: 12)
+                                equalizer
                             }
                             .foregroundStyle(spotify.accent)
                             Text(t.name).font(.system(size: 18, weight: .bold)).lineLimit(1)
@@ -261,9 +262,97 @@ struct LockScreenCard: View {
         .frame(width: LockScreenController.size.width, height: LockScreenController.size.height)
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Palette.ink.opacity(0.08)))
+        .modifier(PlusGlass(on: g.ricca, radius: 28))
         .environment(\.colorScheme, .dark)
         .foregroundStyle(Palette.ink)
         .shadow(color: Palette.paper.opacity(0.45), radius: 3, y: 1) // testo leggibile anche con lo sfondo più trasparente
+    }
+
+    @ViewBuilder private var equalizer: some View {
+        if GraficaPrefs.foto {
+            EqualizerBars(phase: 0.6, color: spotify.accent, bars: 4).frame(width: 18, height: 12)
+        } else {
+            VisualizerView(playing: spotify.isPlaying, color: NSColor(spotify.accent),
+                           animated: Prefs.bool(Prefs.visualizer))
+                .frame(width: 18, height: 12)
+        }
+    }
+
+    // MARK: Plus
+
+    /// Plus: copertina più grande con alone del suo colore, barra colorata che scorre liscia, tasti di vetro.
+    private func plusContent(_ t: TrackInfo) -> some View {
+        let o = g.opzioni
+        return VStack(spacing: 12) {
+            HStack(spacing: 16) {
+                ZStack {
+                    ArtworkThumb(image: spotify.artwork, size: 104, radius: 18)
+                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.18), lineWidth: 1))
+                        .shadow(color: spotify.accent.opacity(0.75), radius: 22, y: 6)
+                        .id(o.cambioBrano ? t.id : "")
+                        .transition(o.cambioBrano ? AnyTransition(BlurScale(blur: o.sfocature ? 10 : 0)) : .identity)
+                }
+                .frame(width: 104, height: 104)
+                .scaleEffect(spotify.isPlaying ? 1 : 0.9)
+                .animation(o.animazioni.molla(.evento), value: spotify.isPlaying)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        equalizer
+                        Text(spotify.isPlaying ? "IN RIPRODUZIONE" : "IN PAUSA").font(.system(size: 9, weight: .heavy)).tracking(1.2)
+                            .contentTransition(.opacity)
+                        Spacer()
+                        if let icon = spotify.sourceIcon, spotify.mediaActive {
+                            Image(nsImage: icon).resizable().frame(width: 14, height: 14).opacity(0.85)
+                        }
+                    }
+                    .foregroundStyle(spotify.accent)
+                    ZStack(alignment: .leading) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(t.name).font(.system(size: 21, weight: .bold, design: .rounded)).lineLimit(1)
+                            Text(t.artist).font(.system(size: 14, weight: .medium)).foregroundStyle(Palette.ink.opacity(0.7)).lineLimit(1)
+                            Text(t.album).font(.system(size: 11)).foregroundStyle(Palette.ink.opacity(0.45)).lineLimit(1)
+                        }
+                        .id(o.cambioBrano ? t.id : "")
+                        .transition(o.cambioBrano ? AnyTransition(BlurScale(scale: 0.98, blur: o.sfocature ? 6 : 0)) : .identity)
+                    }
+                }
+            }
+            .stagger(0, o.entrataScaglionata)
+            LockProgress(spotify: spotify, live: controller.locked && controller.displayAwake, plus: true)
+                .stagger(1, o.entrataScaglionata)
+            HStack(spacing: 26) {
+                glassButton("backward.fill", 16, side: 40) { spotify.previous() }
+                glassButton(spotify.isPlaying ? "pause.fill" : "play.fill", 22, side: 52, pieno: true) { spotify.playPause() }
+                    .contentTransition(.symbolEffect(.replace))
+                glassButton("forward.fill", 16, side: 40) { spotify.next() }
+            }
+            .stagger(2, o.entrataScaglionata)
+        }
+        .padding(.horizontal, 20).padding(.vertical, 16)
+        .animation(o.cambioBrano ? .smooth(duration: 0.35) : nil, value: t.id)
+    }
+
+    private func glassButton(_ symbol: String, _ size: CGFloat, side: CGFloat, pieno: Bool = false,
+                             action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: size, weight: .semibold)).frame(width: side, height: side)
+        }
+        .buttonStyle(GlassButtonStyle(pieno: pieno))
+    }
+
+    /// Plus: i colori della copertina riempiono la scheda, scuriti in basso perché testo e tasti restino leggibili.
+    private var backgroundPlus: some View {
+        ZStack {
+            Palette.paper.opacity(0.3)
+            if let img = spotify.artwork {
+                Image(nsImage: img).resizable().aspectRatio(contentMode: .fill)
+                    .blur(radius: 56).saturation(1.7).opacity(0.62)
+                    .transition(.opacity)
+                    .id(ObjectIdentifier(img))
+            }
+            LinearGradient(colors: [Palette.paper.opacity(0.05), Palette.paper.opacity(0.55)], startPoint: .top, endPoint: .bottom)
+        }
+        .animation(.easeInOut(duration: 0.7), value: spotify.artwork.map(ObjectIdentifier.init))
     }
 
     private var background: some View {
@@ -290,6 +379,8 @@ struct LockScreenCard: View {
 struct LockProgress: View {
     @ObservedObject var spotify: SpotifyManager
     var live: Bool
+    /// Plus: barra più spessa nel colore della copertina, che scorre liscia tra un secondo e l'altro.
+    var plus = false
 
     var body: some View {
         if spotify.isPlaying && live {
@@ -304,12 +395,26 @@ struct LockProgress: View {
         return HStack(spacing: 10) {
             Text(Fmt.clock(pos)).frame(width: 36, alignment: .trailing)
             GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Palette.ink.opacity(0.18))
-                    Capsule().fill(Palette.ink).frame(width: max(5, g.size.width * min(1, pos / dur)))
+                if plus {
+                    let w = max(7, g.size.width * min(1, pos / dur))
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Palette.ink.opacity(0.16))
+                        Capsule().fill(LinearGradient(colors: [spotify.accent.opacity(0.75), spotify.accent],
+                                                      startPoint: .leading, endPoint: .trailing))
+                            .frame(width: w)
+                            .shadow(color: spotify.accent.opacity(0.6), radius: 6)
+                        Circle().fill(.white).frame(width: 11, height: 11).shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+                            .offset(x: w - 9)
+                    }
+                    .animation(spotify.isPlaying && live ? .linear(duration: 1) : nil, value: pos)
+                } else {
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Palette.ink.opacity(0.18))
+                        Capsule().fill(Palette.ink).frame(width: max(5, g.size.width * min(1, pos / dur)))
+                    }
                 }
             }
-            .frame(height: 5)
+            .frame(height: plus ? 7 : 5)
             Text("-" + Fmt.clock(dur - pos)).frame(width: 40, alignment: .leading)
         }
         .font(.system(size: 10, weight: .medium, design: .rounded))

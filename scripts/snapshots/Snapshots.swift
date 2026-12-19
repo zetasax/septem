@@ -55,6 +55,26 @@ struct Snapshots {
         }
         print("🎞️ grafica-anim")
 
+        // Schermata di blocco: la scheda vera, in Essenziale e in Plus.
+        GraficaPrefs.foto = true
+        let cover = NSImage(size: NSSize(width: 300, height: 300), flipped: false) { r in
+            NSGradient(colors: [NSColor(red: 1, green: 0.54, blue: 0.36, alpha: 1), NSColor(red: 0.76, green: 0.09, blue: 0.36, alpha: 1),
+                                NSColor(red: 0.23, green: 0.11, blue: 0.44, alpha: 1)])?.draw(in: r, angle: -45)
+            return true
+        }
+        let sp = SpotifyManager()
+        sp.anteprima(track: TrackInfo(id: "x", name: "Canzone di prova", artist: "Artista", album: "Album", duration: 215),
+                     artwork: cover, accent: Color(hex: "#FF5E7A"), position: 82)
+        let sched = ScheduleModel()
+        let lock = LockScreenController(spotify: sp, schedule: sched)
+        let wall = LinearGradient(colors: [Color(hex: "#20304A"), Color(hex: "#0B0F18")], startPoint: .top, endPoint: .bottom)
+        for l in [GraficaLivello.essenziale, .plus] {
+            Grafica.shared.scegli(l)
+            save("blocco-\(l.rawValue)", CGSize(width: 500, height: 290),
+                 ZStack { wall; LockScreenCard(controller: lock, spotify: sp, schedule: sched) }.frame(width: 500, height: 290))
+        }
+        Grafica.shared.scegli(.essenziale)
+
         #if FOCUS
         save("focus-pronto", CGSize(width: 620, height: 180), FocusTab(focus: FocusTimer.shared).padding(22))
         FocusTimer.shared.startFocus()

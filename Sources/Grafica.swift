@@ -147,6 +147,9 @@ enum GraficaPrefs {
         return o
     }
 
+    /// Solo per le foto di controllo (CI): le viste AppKit non si possono fotografare.
+    nonisolated(unsafe) static var foto = false
+
     /// Vero se il Mac sta limitando gli effetti (per dirlo nelle Impostazioni).
     static var limitata: Bool {
         livelloScelto != .essenziale
@@ -161,6 +164,9 @@ final class Grafica: ObservableObject {
     @Published private(set) var opzioni = GraficaPrefs.attive
     @Published private(set) var livello = GraficaPrefs.livelloScelto
     private var observers: [NSObjectProtocol] = []
+
+    /// Plus o Personalizzata: widget e schermata di blocco usano l'aspetto ricco (vetro, colori della copertina).
+    var ricca: Bool { livello != .essenziale }
 
     private init() {
         let refresh: @Sendable (Notification) -> Void = { _ in
@@ -750,6 +756,60 @@ struct GraficaSettings: View {
             .pickerStyle(.segmented)
             Text(L("Più fotogrammi = movimento più liscio sugli schermi ProMotion. Barra, titoli ed equalizzatore li muove il sistema, quindi pesano poco."))
                 .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+
+// MARK: - Aspetto "vetro" per le schede Plus (schermata di blocco)
+
+/// Bordo luminoso in alto che sfuma, riflesso leggero e ombra morbida: come i pannelli di macOS.
+/// Con `on == false` non fa niente (Essenziale resta identico).
+struct PlusGlass: ViewModifier {
+    var on: Bool
+    var radius: CGFloat
+    func body(content: Content) -> some View {
+        if on {
+            content
+                .overlay(
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .fill(LinearGradient(colors: [.white.opacity(0.10), .clear], startPoint: .top, endPoint: .center))
+                        .blendMode(.plusLighter)
+                        .allowsHitTesting(false))
+                .overlay(
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .strokeBorder(LinearGradient(colors: [.white.opacity(0.42), .white.opacity(0.06), .white.opacity(0.14)],
+                                                     startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                        .allowsHitTesting(false))
+        } else {
+            content
+        }
+    }
+}
+
+/// Pulsante rotondo "di vetro" (Plus). `pieno` = il tasto principale, a colori invertiti.
+struct GlassButtonStyle: ButtonStyle {
+    var pieno = false
+    func makeBody(configuration: Configuration) -> some View {
+        Corpo(configuration: configuration, pieno: pieno)
+    }
+
+    private struct Corpo: View {
+        let configuration: ButtonStyleConfiguration
+        let pieno: Bool
+        private let hoverState = State<Bool>(initialValue: false)
+        private var hover: Bool { get { hoverState.wrappedValue } nonmutating set { hoverState.wrappedValue = newValue } }
+        var body: some View {
+            configuration.label
+                .foregroundStyle(pieno ? Palette.paper : Palette.ink)
+                .background(
+                    Circle().fill(pieno ? Palette.ink : Palette.ink.opacity(hover ? 0.2 : 0.11))
+                        .overlay(Circle().strokeBorder(Palette.ink.opacity(pieno ? 0 : 0.16), lineWidth: 1)))
+                .scaleEffect(configuration.isPressed ? 0.92 : (hover ? 1.05 : 1))
+                .animation(Theme.snappy, value: configuration.isPressed)
+                .animation(Theme.snappy, value: hover)
+                .onHover { hover = $0 }
+                .contentShape(Circle())
         }
     }
 }

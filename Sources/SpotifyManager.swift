@@ -165,6 +165,11 @@ final class SpotifyManager: NSObject, ObservableObject {
         setStopped()
     }
 
+    /// Solo per le foto di controllo (CI): finge una canzone in riproduzione.
+    func anteprima(track t: TrackInfo, artwork a: NSImage?, accent c: Color, position p: Double) {
+        track = t; artwork = a; accent = c; isPlaying = true; position = p; positionDate = Date()
+    }
+
     func currentPosition(at date: Date) -> Double {
         let dur = track?.duration ?? 0
         guard isPlaying else { return position }
