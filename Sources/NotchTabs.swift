@@ -6,13 +6,22 @@ import SwiftUI
 struct MusicTab: View {
     @ObservedObject var c: NotchController
     @ObservedObject var spotify: SpotifyManager
+    @ObservedObject var g = Grafica.shared
 
     var body: some View {
         if let t = spotify.track {
             HStack(spacing: 18) {
                 BigArtwork(image: spotify.artwork, accent: spotify.accent, playing: spotify.isPlaying)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(t.name).font(.system(size: 16, weight: .semibold)).lineLimit(1)
+                    HStack(spacing: 8) {
+                        Text(t.name).font(.system(size: 16, weight: .semibold)).lineLimit(1)
+                        if g.opzioni.equalizzatore {
+                            VisualizerView(playing: spotify.isPlaying, color: NSColor(spotify.accent), animated: true,
+                                           fps: g.opzioni.fps)
+                                .frame(width: 20, height: 13)
+                                .transition(.scale.combined(with: .opacity))
+                        }
+                    }
                     HStack(spacing: 5) {
                         if spotify.mediaActive, let icon = spotify.sourceIcon {
                             Image(nsImage: icon).resizable().frame(width: 13, height: 13)
@@ -64,6 +73,7 @@ struct MusicTab: View {
                 .frame(width: size + 8, height: size + 8)
         }
         .buttonStyle(PressableStyle())
+        .modifier(HoverLift(on: g.opzioni.effettiIcone))
     }
 }
 
@@ -493,9 +503,11 @@ struct VisualizerView: NSViewRepresentable {
     var playing: Bool
     var color: NSColor
     var animated: Bool
+    var fps: Int = 24
 
     func makeNSView(context: Context) -> VisualizerNSView { VisualizerNSView(frame: .zero) }
     func updateNSView(_ v: VisualizerNSView, context: Context) {
+        v.fps = fps
         v.update(playing: playing, color: color, animated: animated)
     }
 }
@@ -504,6 +516,7 @@ final class VisualizerNSView: NSView {
     private var bars: [CALayer] = []
     private var animating = false
     private var wantAnimating = false
+    var fps = 24
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -566,7 +579,8 @@ final class VisualizerNSView: NSView {
                 a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
                 a.beginTime = CACurrentMediaTime() + Double(i) * 0.08
                 // Cap the frame rate: a 4-bar equalizer doesn't need 120Hz ProMotion.
-                a.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: 30, preferred: 24)
+                let f = Float(max(10, fps))
+                a.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: f, preferred: f)
                 b.add(a, forKey: "eq")
             } else {
                 b.transform = CATransform3DMakeScale(1, 0.22, 1)

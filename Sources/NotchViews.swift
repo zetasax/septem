@@ -72,6 +72,7 @@ struct NotchRootView: View {
     @ObservedObject var homework: HomeworkStore
     @ObservedObject var stats: StatsStore
     @ObservedObject var battery: BatteryMonitor
+    @ObservedObject var g = Grafica.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -90,6 +91,12 @@ struct NotchRootView: View {
                                topRadius: c.topRadius, bottomRadius: c.bottomRadius)
         return ZStack(alignment: .top) {
             shape.fill(Color.black) // pure black, like the real notch
+            if c.mode == .expanded && c.tab == .music && g.opzioni.sfondoCopertina && spotify.track != nil {
+                ArtworkBackdrop(image: spotify.artwork).transition(.opacity)
+            }
+            if c.mode == .expanded && g.opzioni.bagliore {
+                NotchGlow(color: glowColor).transition(.opacity)
+            }
             content
                 .padding(.horizontal, c.topRadius)
         }
@@ -97,6 +104,15 @@ struct NotchRootView: View {
         .clipShape(shape)
         .contentShape(shape)
         .environment(\.colorScheme, .dark)
+    }
+
+    /// Essenziale: sfuma e cresce. Fluide: in più si mette a fuoco come le notifiche di macOS. Ridotte: solo dissolvenza.
+    private func openTransition(_ scale: CGFloat) -> AnyTransition {
+        switch g.opzioni.animazioni {
+        case .ridotte: .opacity
+        case .essenziali: .blurReplace.combined(with: .scale(scale, anchor: .top))
+        case .fluide: .blurReplace.combined(with: .scale(scale - 0.04, anchor: .top)).combined(with: .offset(y: -6))
+        }
     }
 
     private var glowColor: Color {
@@ -112,10 +128,10 @@ struct NotchRootView: View {
                 .transition(.opacity)
         case .peek:
             PeekView(c: c, spotify: spotify, schedule: schedule, battery: battery)
-                .transition(.blurReplace.combined(with: .scale(0.94, anchor: .top)))
+                .transition(openTransition(0.94))
         case .expanded:
             ExpandedView(c: c, spotify: spotify, schedule: schedule, homework: homework, stats: stats, battery: battery)
-                .transition(.blurReplace.combined(with: .scale(0.9, anchor: .top)))
+                .transition(openTransition(0.9))
         }
     }
 }
@@ -365,6 +381,7 @@ struct ExpandedView: View {
     @ObservedObject var homework: HomeworkStore
     @ObservedObject var stats: StatsStore
     @ObservedObject var battery: BatteryMonitor
+    @ObservedObject var g = Grafica.shared
     @Namespace private var tabNS
 
     var body: some View {
@@ -409,7 +426,12 @@ struct ExpandedView: View {
     }
 
     private var tabTransition: AnyTransition {
-        .asymmetric(insertion: .opacity.combined(with: .offset(y: 6)), removal: .opacity)
+        switch g.opzioni.animazioni {
+        case .ridotte: .opacity
+        case .essenziali: .asymmetric(insertion: .opacity.combined(with: .offset(y: 6)), removal: .opacity)
+        case .fluide: .asymmetric(insertion: .blurReplace.combined(with: .offset(y: 8)).combined(with: .scale(0.98, anchor: .top)),
+                                 removal: .opacity.combined(with: .scale(0.98, anchor: .top)))
+        }
     }
 
     private var header: some View {
@@ -429,6 +451,7 @@ struct ExpandedView: View {
                             Image(systemName: t.symbol)
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(c.tab == t ? Color.white : Color.white.opacity(0.45))
+                                .symbolEffect(.bounce.down, options: .speed(1.4), value: g.opzioni.effettiIcone && c.tab == t)
                         }
                     }
                         .frame(width: 30, height: 22)
