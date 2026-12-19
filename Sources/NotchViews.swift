@@ -110,8 +110,8 @@ struct NotchRootView: View {
     private func openTransition(_ scale: CGFloat) -> AnyTransition {
         switch g.opzioni.animazioni {
         case .ridotte: .opacity
-        case .essenziali: .blurReplace.combined(with: .scale(scale, anchor: .top))
-        case .fluide: .blurReplace.combined(with: .scale(scale - 0.04, anchor: .top)).combined(with: .offset(y: -6))
+        case .essenziali: AnyTransition(.blurReplace).combined(with: .scale(scale: scale, anchor: .top))
+        case .fluide: AnyTransition(.blurReplace).combined(with: .scale(scale: scale - 0.04, anchor: .top)).combined(with: .offset(y: -6))
         }
     }
 
@@ -429,8 +429,8 @@ struct ExpandedView: View {
         switch g.opzioni.animazioni {
         case .ridotte: .opacity
         case .essenziali: .asymmetric(insertion: .opacity.combined(with: .offset(y: 6)), removal: .opacity)
-        case .fluide: .asymmetric(insertion: .blurReplace.combined(with: .offset(y: 8)).combined(with: .scale(0.98, anchor: .top)),
-                                 removal: .opacity.combined(with: .scale(0.98, anchor: .top)))
+        case .fluide: .asymmetric(insertion: AnyTransition(.blurReplace).combined(with: .offset(y: 8)).combined(with: .scale(scale: 0.98, anchor: .top)),
+                                 removal: AnyTransition.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
         }
     }
 
