@@ -135,6 +135,7 @@ struct NotchRootView: View {
 struct CollapsedWings: View {
     @ObservedObject var c: NotchController
     @ObservedObject var spotify: SpotifyManager
+    @ObservedObject var g = Grafica.shared
 
     var body: some View {
         HStack(spacing: 0) {
@@ -147,26 +148,35 @@ struct CollapsedWings: View {
         .opacity(c.activity == .none ? 0 : 1)
     }
 
+    /// Fluide: le due "ali" nascono dalla fotocamera e scivolano verso l'esterno. Altrimenti come sempre.
+    private func wing(_ anchor: UnitPoint) -> AnyTransition {
+        let o = g.opzioni
+        guard o.animazioni == .fluide else { return .scale.combined(with: .opacity) }
+        return AnyTransition(BlurScale(scale: 1, blur: o.sfocature ? 8 : 0))
+            .combined(with: .scale(scale: 0.4, anchor: anchor))
+            .combined(with: .offset(x: anchor == .trailing ? 10 : -10))
+    }
+
     @ViewBuilder private var left: some View {
         switch c.activity {
         case .none: EmptyView()
         case .music:
             ArtworkThumb(image: spotify.artwork, size: 22, radius: 6)
-                .transition(.scale.combined(with: .opacity))
+                .transition(wing(.trailing))
         case .claude:
             ClaudeGlyph(size: 18)
                 .phaseAnimator([1.0, 0.55]) { v, p in v.opacity(p) } animation: { _ in .easeInOut(duration: 1.1) }
-                .transition(.scale.combined(with: .opacity))
+                .transition(wing(.trailing))
         case .lesson(let symbol, let hex, _):
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(Color(hex: hex))
-                .transition(.scale.combined(with: .opacity))
+                .transition(wing(.trailing))
         case .focus:
             Image(systemName: "timer")
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(.white)
-                .transition(.scale.combined(with: .opacity))
+                .transition(wing(.trailing))
         }
     }
 
@@ -177,7 +187,7 @@ struct CollapsedWings: View {
             VisualizerView(playing: spotify.isPlaying, color: NSColor(spotify.accent),
                            animated: Prefs.bool(Prefs.visualizer))
                 .frame(width: 18, height: 13)
-                .transition(.scale.combined(with: .opacity))
+                .transition(wing(.leading))
         case .claude(let text):
             Text(text)
                 .font(.system(size: 12, weight: .bold, design: .rounded))
@@ -185,7 +195,7 @@ struct CollapsedWings: View {
                 .foregroundStyle(text == "!" ? Color.yellow : claudeCoral)
                 .lineLimit(1)
                 .fixedSize()
-                .transition(.scale.combined(with: .opacity))
+                .transition(wing(.leading))
         case .focus(let text):
             Text(text)
                 .font(.system(size: 12, weight: .bold, design: .rounded))
@@ -193,7 +203,7 @@ struct CollapsedWings: View {
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .fixedSize()
-                .transition(.scale.combined(with: .opacity))
+                .transition(wing(.leading))
         case .lesson(_, let hex, let text):
             Text(text)
                 .font(.system(size: 12, weight: .bold, design: .rounded))
@@ -202,7 +212,7 @@ struct CollapsedWings: View {
                 .contentTransition(.numericText(countsDown: true))
                 .lineLimit(1)
                 .fixedSize()
-                .transition(.scale.combined(with: .opacity))
+                .transition(wing(.leading))
         }
     }
 }

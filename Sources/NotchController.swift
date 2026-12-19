@@ -350,9 +350,9 @@ final class NotchController: ObservableObject {
 
     /// Animate the SwiftUI shape; the window only grows instantly (invisible) and shrinks after the animation,
     /// so the transparent area never blocks clicks on the menu bar.
-    private func transition(_ change: () -> Void) {
+    private func transition(_ moto: NotchMoto, _ change: () -> Void) {
         let before = panel.frame
-        withAnimation(Theme.spring) { change() }
+        withAnimation(GraficaPrefs.attive.animazioni.molla(moto)) { change() }
         let union = before.union(targetFrame)
         if union != panel.frame { panel.setFrame(union, display: true) }
         container.updateTrackingAreas()
@@ -410,7 +410,7 @@ final class NotchController: ObservableObject {
             NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
         }
         expandedAt = Date()
-        transition {
+        transition(.apre) {
             peek = nil
             mode = .expanded
         }
@@ -419,7 +419,7 @@ final class NotchController: ObservableObject {
     func collapse() {
         guard mode != .collapsed else { return }
         panel.makeFirstResponder(nil)
-        transition {
+        transition(.chiude) {
             mode = .collapsed
             peek = nil
         }
@@ -428,14 +428,14 @@ final class NotchController: ObservableObject {
     func showPeek(_ p: Peek, duration: Double = 3.4) {
         guard mode != .expanded else { return }
         peekTask?.cancel()
-        transition {
+        transition(.evento) {
             peek = p
             mode = .peek
         }
         peekTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
             guard let self, !Task.isCancelled, self.mode == .peek else { return }
-            self.transition {
+            self.transition(.chiude) {
                 self.mode = .collapsed
                 self.peek = nil
             }
@@ -448,7 +448,7 @@ final class NotchController: ObservableObject {
         let new = computeActivity()
         guard new != activity else { return }
         if mode == .collapsed {
-            transition { activity = new }
+            transition(.evento) { activity = new }
         } else {
             activity = new
         }

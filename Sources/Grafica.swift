@@ -46,24 +46,32 @@ struct GraficaOpzioni: Equatable {
     var equalizzatore: Bool
     /// Icone e pulsanti che reagiscono (rimbalzo, sollevamento al passaggio del mouse).
     var effettiIcone: Bool
+    /// Cambio canzone: copertina, titolo e artista si sfocano e tornano a fuoco.
+    var cambioBrano: Bool
+    /// Sfocature nelle transizioni (l'effetto più costoso: in Risparmio energia si spegne da solo).
+    var sfocature: Bool
     /// Fotogrammi al secondo massimi per le animazioni continue.
     var fps: Int
 
     // Il notch resta sempre nero pieno: nessuna opzione lo colora.
     static let essenziale = GraficaOpzioni(animazioni: .essenziali, entrataScaglionata: false, barraFluida: false,
-                                           titoliScorrevoli: false, equalizzatore: false, effettiIcone: false, fps: 24)
+                                           titoliScorrevoli: false, equalizzatore: false, effettiIcone: false,
+                                           cambioBrano: false, sfocature: false, fps: 24)
     static let plus = GraficaOpzioni(animazioni: .fluide, entrataScaglionata: true, barraFluida: true,
-                                     titoliScorrevoli: true, equalizzatore: true, effettiIcone: true, fps: 60)
+                                     titoliScorrevoli: true, equalizzatore: true, effettiIcone: true,
+                                     cambioBrano: true, sfocature: true, fps: 60)
 
     /// 0…10: quanto pesa sulla batteria rispetto a Essenziale.
     var consumo: Int {
+        // Barra e titoli li muove il sistema (Core Animation): pesano poco. Le sfocature sono la voce più cara.
         var s = animazioni.rawValue * 2
         if entrataScaglionata { s += 1 }
-        if barraFluida { s += 2 }
+        if barraFluida { s += 1 }
         if titoliScorrevoli { s += 1 }
         if equalizzatore { s += 1 }
-        if effettiIcone { s += 1 }
-        if fps >= 120 { s += 2 } else if fps >= 60 { s += 1 }
+        if effettiIcone || cambioBrano { s += 1 }
+        if sfocature { s += 1 }
+        if fps >= 120 { s += 1 }
         return min(10, s)
     }
 
@@ -86,6 +94,8 @@ enum GraficaPrefs {
     static let titoliScorrevoli = "grafica.titoliScorrevoli"
     static let equalizzatore = "grafica.equalizzatore"
     static let effettiIcone = "grafica.effettiIcone"
+    static let cambioBrano = "grafica.cambioBrano"
+    static let sfocature = "grafica.sfocature"
     static let fps = "grafica.fps"
 
     static var livelloScelto: GraficaLivello {
@@ -103,6 +113,8 @@ enum GraficaPrefs {
             titoliScorrevoli: b(titoliScorrevoli, base.titoliScorrevoli),
             equalizzatore: b(equalizzatore, base.equalizzatore),
             effettiIcone: b(effettiIcone, base.effettiIcone),
+            cambioBrano: b(cambioBrano, base.cambioBrano),
+            sfocature: b(sfocature, base.sfocature),
             fps: d.integer(forKey: fps) == 0 ? base.fps : d.integer(forKey: fps))
     }
 
@@ -114,8 +126,32 @@ enum GraficaPrefs {
         }
     }
 
-    /// Le opzioni in uso adesso.
-    static var attive: GraficaOpzioni { opzioni(for: livelloScelto) }
+    /// Le opzioni in uso adesso. Essenziale non cambia mai; Plus e Personalizzata si calmano da sole
+    /// con "Riduci movimento" (Accessibilità) e con il Risparmio energia del Mac.
+    static var attive: GraficaOpzioni {
+        let l = livelloScelto
+        var o = opzioni(for: l)
+        guard l != .essenziale else { return o }
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            o.animazioni = .ridotte
+            o.entrataScaglionata = false
+            o.titoliScorrevoli = false
+            o.cambioBrano = false
+            o.sfocature = false
+        }
+        if ProcessInfo.processInfo.isLowPowerModeEnabled {
+            o.sfocature = false
+            o.titoliScorrevoli = false
+            o.fps = min(o.fps, 30)
+        }
+        return o
+    }
+
+    /// Vero se il Mac sta limitando gli effetti (per dirlo nelle Impostazioni).
+    static var limitata: Bool {
+        livelloScelto != .essenziale
+            && (NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || ProcessInfo.processInfo.isLowPowerModeEnabled)
+    }
 }
 
 /// Avvisa le viste quando cambi grafica, così si aggiornano subito.
@@ -124,6 +160,17 @@ final class Grafica: ObservableObject {
     static let shared = Grafica()
     @Published private(set) var opzioni = GraficaPrefs.attive
     @Published private(set) var livello = GraficaPrefs.livelloScelto
+    private var observers: [NSObjectProtocol] = []
+
+    private init() {
+        let refresh: @Sendable (Notification) -> Void = { _ in
+            Task { @MainActor in Grafica.shared.aggiorna() }
+        }
+        observers.append(NotificationCenter.default.addObserver(
+            forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main, using: refresh))
+        observers.append(NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main, using: refresh))
+    }
 
     func scegli(_ l: GraficaLivello) {
         UserDefaults.standard.set(l.rawValue, forKey: GraficaPrefs.livello)
@@ -141,6 +188,8 @@ final class Grafica: ObservableObject {
         d.set(o.titoliScorrevoli, forKey: GraficaPrefs.titoliScorrevoli)
         d.set(o.equalizzatore, forKey: GraficaPrefs.equalizzatore)
         d.set(o.effettiIcone, forKey: GraficaPrefs.effettiIcone)
+        d.set(o.cambioBrano, forKey: GraficaPrefs.cambioBrano)
+        d.set(o.sfocature, forKey: GraficaPrefs.sfocature)
         d.set(o.fps, forKey: GraficaPrefs.fps)
         d.set(GraficaLivello.personalizzata.rawValue, forKey: GraficaPrefs.livello)
         aggiorna()
@@ -156,15 +205,33 @@ final class Grafica: ObservableObject {
 
 // MARK: - Molle (le usa Theme.spring / Theme.snappy)
 
+/// Che tipo di movimento sta facendo il notch: ognuno ha la sua molla (solo con animazioni Fluide).
+enum NotchMoto { case apre, chiude, evento }
+
 extension GraficaAnimazioni {
-    /// Apertura e chiusura del notch.
+    /// La molla di sempre (Essenziale non cambia).
     var spring: Animation {
         switch self {
         case .ridotte: .easeOut(duration: 0.14)
         case .essenziali: .spring(response: 0.42, dampingFraction: 0.8, blendDuration: 0)
-        // Come la Dynamic Island: un filo di rimbalzo, poi si ferma morbida.
-        case .fluide: .spring(response: 0.52, dampingFraction: 0.7, blendDuration: 0.1)
+        case .fluide: .spring(response: 0.45, dampingFraction: 0.8, blendDuration: 0)
         }
+    }
+
+    /// Fluide: si apre con un filo di rimbalzo, si chiude secca, e rimbalza di più solo quando
+    /// qualcosa "spunta" da solo (cambio canzone, avviso). Negli altri livelli è la molla di sempre.
+    func molla(_ moto: NotchMoto) -> Animation {
+        guard self == .fluide else { return spring }
+        switch moto {
+        case .apre: return .spring(response: 0.45, dampingFraction: 0.8, blendDuration: 0)
+        case .chiude: return .spring(response: 0.38, dampingFraction: 1.0, blendDuration: 0)
+        case .evento: return .spring(response: 0.5, dampingFraction: 0.7, blendDuration: 0)
+        }
+    }
+
+    /// Il contenuto che entra dopo la forma: più svelto e quasi senza rimbalzo.
+    var contenuto: Animation {
+        self == .fluide ? .spring(response: 0.4, dampingFraction: 0.82, blendDuration: 0) : spring
     }
 
     /// Schede, pulsanti, piccoli cambi.
@@ -183,11 +250,11 @@ extension GraficaAnimazioni {
             let x = min(1, t / 0.14)
             return 1 - pow(1 - x, 3)
         case .essenziali: return Self.molla(t, response: 0.42, damping: 0.8)
-        case .fluide: return Self.molla(t, response: 0.52, damping: 0.7)
+        case .fluide: return Self.molla(t, response: 0.45, damping: 0.8)
         }
     }
 
-    private static func molla(_ t: Double, response: Double, damping z: Double) -> Double {
+    static func molla(_ t: Double, response: Double, damping z: Double) -> Double {
         guard t > 0 else { return 0 }
         let w0 = 2 * Double.pi / response
         let wd = w0 * sqrt(max(0.0001, 1 - z * z))
@@ -197,7 +264,8 @@ extension GraficaAnimazioni {
 
 // MARK: - Effetti riutilizzabili
 
-/// Entrata scaglionata: ogni elemento arriva un attimo dopo il precedente, sfocato → a fuoco.
+/// Entrata a cascata: il contenuto arriva un attimo dopo la forma, un elemento alla volta,
+/// da sfocato e leggermente piccolo a nitido. In chiusura sparisce tutto insieme (lo fa la transizione).
 struct Stagger: ViewModifier {
     var index: Int
     var on: Bool
@@ -206,13 +274,16 @@ struct Stagger: ViewModifier {
 
     func body(content: Content) -> some View {
         let visible = !on || shown
+        let o = GraficaPrefs.attive
         return content
             .opacity(visible ? 1 : 0)
-            .offset(y: visible ? 0 : 7)
-            .blur(radius: visible ? 0 : 5)
+            .offset(y: visible ? 0 : 8)
+            .scaleEffect(visible ? 1 : 0.96, anchor: .top)
+            .blur(radius: visible || !o.sfocature ? 0 : 6)
             .onAppear {
                 guard on, !shown else { return }
-                withAnimation(Theme.spring.delay(0.035 + Double(index) * 0.045)) { shown = true }
+                let ritardo = 0.10 + min(Double(index) * 0.035, 0.25)
+                withAnimation(o.animazioni.contenuto.delay(ritardo)) { shown = true }
             }
     }
 }
@@ -221,51 +292,215 @@ extension View {
     func stagger(_ index: Int, _ on: Bool) -> some View { modifier(Stagger(index: index, on: on)) }
 }
 
-/// Titolo che scorre se non ci sta (con pause all'inizio e alla fine), come in Musica.
-struct MarqueeText: View {
-    var text: String
-    var font: Font
-    var on: Bool
-    var fps: Int = 60
-    private let widthState = State<CGFloat>(initialValue: 0)
-    private var textWidth: CGFloat { get { widthState.wrappedValue } nonmutating set { widthState.wrappedValue = newValue } }
-    private let startState = State<Date>(initialValue: Date())
-    private var start: Date { get { startState.wrappedValue } nonmutating set { startState.wrappedValue = newValue } }
+/// Cambio canzone / contenuto: il vecchio si rimpicciolisce e si sfoca, il nuovo si mette a fuoco.
+struct BlurScale: Transition {
+    var scale: CGFloat = 0.92
+    var blur: CGFloat = 10
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        content
+            .scaleEffect(phase.isIdentity ? 1 : scale)
+            .blur(radius: phase.isIdentity ? 0 : blur)
+            .opacity(phase.isIdentity ? 1 : 0)
+    }
+}
 
-    var body: some View {
-        GeometryReader { g in
-            let overflow = textWidth - g.size.width
-            if on && overflow > 2 {
-                TimelineView(.animation(minimumInterval: 1.0 / Double(max(10, fps)))) { ctx in
-                    let x = Self.offset(t: ctx.date.timeIntervalSince(start), distance: overflow + 24)
-                    HStack(spacing: 24) { label; label }
-                        .offset(x: -x)
-                }
-                .frame(width: g.size.width, alignment: .leading)
-                .clipped()
-                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.04),
-                                             .init(color: .black, location: 0.94), .init(color: .clear, location: 1)],
-                                     startPoint: .leading, endPoint: .trailing))
-            } else {
-                label.lineLimit(1).frame(width: g.size.width, alignment: .leading)
-            }
+// MARK: - Titolo che scorre (Core Animation: lo muove il sistema, l'app non lavora a ogni fotogramma)
+
+/// Se il titolo non ci sta: aspetta 2 s, scorre a 30 pt/s per tre giri e si ferma. Bordi sfumati nel nero.
+struct MarqueeText: NSViewRepresentable {
+    var text: String
+    var size: CGFloat = 16
+    var weight: NSFont.Weight = .semibold
+    var fps: Int = 60
+
+    func makeNSView(context: Context) -> MarqueeNSView { MarqueeNSView(frame: .zero) }
+    func updateNSView(_ v: MarqueeNSView, context: Context) {
+        v.configure(text: text, font: .systemFont(ofSize: size, weight: weight), fps: fps)
+    }
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: MarqueeNSView, context: Context) -> CGSize? {
+        let w = nsView.textWidth
+        return CGSize(width: min(w, proposal.width ?? w), height: ceil(size * 1.3))
+    }
+}
+
+final class MarqueeNSView: NSView {
+    private var text = ""
+    private var font = NSFont.systemFont(ofSize: 16, weight: .semibold)
+    private var fps = 60
+    private let strip = CALayer()
+    private let first = CATextLayer()
+    private let second = CATextLayer()
+    private let fadeL = CAGradientLayer()
+    private let fadeR = CAGradientLayer()
+    private var built = ""
+    private(set) var textWidth: CGFloat = 0
+    private static let gap: CGFloat = 28
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        layer?.masksToBounds = true
+        strip.addSublayer(first)
+        strip.addSublayer(second)
+        layer?.addSublayer(strip)
+        for (g, leftSide) in [(fadeL, true), (fadeR, false)] {
+            g.colors = [NSColor.black.cgColor, NSColor.black.withAlphaComponent(0).cgColor]
+            g.startPoint = CGPoint(x: leftSide ? 0 : 1, y: 0.5)
+            g.endPoint = CGPoint(x: leftSide ? 1 : 0, y: 0.5)
+            g.zPosition = 1
+            layer?.addSublayer(g)
         }
-        .frame(height: lineHeight)
-        .background(label.fixedSize().hidden().background(GeometryReader { p in
-            Color.clear.onAppear { textWidth = p.size.width }.onChange(of: text) { _, _ in textWidth = p.size.width; start = Date() }
-        }))
     }
 
-    private var label: some View { Text(text).font(font).fixedSize() }
-    private var lineHeight: CGFloat { 21 }
+    required init?(coder: NSCoder) { fatalError("init(coder:) not used") }
 
-    /// Ferma 2 s, scorre a 30 pt/s, riparte da capo senza salti (il testo è ripetuto).
-    static func offset(t: Double, distance: CGFloat) -> CGFloat {
-        let pause = 2.0, speed = 30.0
-        let travel = Double(distance) / speed
-        let cycle = pause + travel
-        let p = t.truncatingRemainder(dividingBy: cycle)
-        return p < pause ? 0 : CGFloat((p - pause) * speed)
+    func configure(text: String, font: NSFont, fps: Int) {
+        guard text != self.text || font != self.font || fps != self.fps else { return }
+        self.text = text
+        self.font = font
+        self.fps = fps
+        textWidth = ceil((text as NSString).size(withAttributes: [.font: font]).width) + 1
+        invalidateIntrinsicContentSize()
+        needsLayout = true
+    }
+
+    override func layout() {
+        super.layout()
+        rebuild()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        built = ""
+        needsLayout = true
+    }
+
+    private func rebuild() {
+        let key = "\(text)|\(bounds.width)|\(bounds.height)|\(fps)|\(window != nil)"
+        guard key != built else { return }
+        built = key
+        let scale = window?.backingScaleFactor ?? 2
+        let h = bounds.height
+        let overflow = textWidth > bounds.width + 1
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        strip.removeAnimation(forKey: "marquee")
+        fadeL.removeAnimation(forKey: "show")
+        for t in [first, second] {
+            t.string = text
+            t.font = font
+            t.fontSize = font.pointSize
+            t.foregroundColor = NSColor.white.cgColor
+            t.contentsScale = scale
+            t.truncationMode = .end
+        }
+        let w = overflow ? textWidth : bounds.width
+        first.frame = CGRect(x: 0, y: 0, width: w, height: h)
+        second.frame = CGRect(x: w + Self.gap, y: 0, width: w, height: h)
+        second.isHidden = !overflow
+        strip.frame = CGRect(x: 0, y: 0, width: w * 2 + Self.gap, height: h)
+        fadeL.frame = CGRect(x: 0, y: 0, width: 14, height: h)
+        fadeR.frame = CGRect(x: bounds.width - 18, y: 0, width: 18, height: h)
+        fadeL.opacity = 0
+        fadeR.isHidden = !overflow
+        CATransaction.commit()
+
+        guard overflow, window != nil else { return }
+        let distance = w + Self.gap
+        let giro = CABasicAnimation(keyPath: "position.x")
+        giro.byValue = -distance
+        giro.duration = Double(distance) / 30
+        giro.beginTime = CACurrentMediaTime() + 2
+        giro.repeatCount = 3
+        giro.timingFunction = CAMediaTimingFunction(name: .linear)
+        let f = Float(max(10, fps))
+        giro.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: max(30, f), preferred: f)
+        strip.add(giro, forKey: "marquee")
+        // Il bordo sinistro sfuma solo mentre il testo scorre (da fermo la prima lettera resta piena).
+        let show = CABasicAnimation(keyPath: "opacity")
+        show.fromValue = 1
+        show.toValue = 1
+        show.beginTime = giro.beginTime
+        show.duration = giro.duration * 3
+        fadeL.add(show, forKey: "show")
+    }
+}
+
+// MARK: - Barra della canzone (Core Animation: una sola animazione da "adesso" a "fine brano")
+
+struct ProgressLayerBar: NSViewRepresentable {
+    var fraction: Double
+    /// Secondi che mancano alla fine del brano.
+    var remaining: Double
+    var playing: Bool
+    var color: NSColor
+    var thickness: CGFloat
+    var fps: Int
+
+    func makeNSView(context: Context) -> ProgressLayerView { ProgressLayerView(frame: .zero) }
+    func updateNSView(_ v: ProgressLayerView, context: Context) {
+        v.update(fraction: fraction, remaining: remaining, playing: playing, color: color, thickness: thickness, fps: fps)
+    }
+}
+
+final class ProgressLayerView: NSView {
+    private let track = CAShapeLayer()
+    private let fill = CAShapeLayer()
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        for l in [track, fill] {
+            l.fillColor = nil
+            l.lineCap = .round
+            l.lineWidth = 5
+            layer?.addSublayer(l)
+        }
+        track.strokeColor = NSColor.white.withAlphaComponent(0.14).cgColor
+        fill.strokeEnd = 0
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) not used") }
+
+    override func layout() {
+        super.layout()
+        let inset = max(track.lineWidth, 8) / 2
+        let p = CGMutablePath()
+        p.move(to: CGPoint(x: inset, y: bounds.midY))
+        p.addLine(to: CGPoint(x: max(inset, bounds.width - inset), y: bounds.midY))
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        track.frame = bounds
+        fill.frame = bounds
+        track.path = p
+        fill.path = p
+        CATransaction.commit()
+    }
+
+    /// Chiamata una volta al secondo al massimo (e su play, pausa, seek, cambio brano): riparte dal punto giusto.
+    func update(fraction: Double, remaining: Double, playing: Bool, color: NSColor, thickness: CGFloat, fps: Int) {
+        let p = max(0, min(1, fraction))
+        fill.removeAnimation(forKey: "progress")
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        fill.strokeColor = color.cgColor
+        fill.strokeEnd = p
+        CATransaction.commit()
+        // Lo spessore cambia con l'animazione implicita del livello (hover: 5 → 8).
+        if track.lineWidth != thickness {
+            track.lineWidth = thickness
+            fill.lineWidth = thickness
+        }
+        guard playing, remaining > 0.05, p < 1 else { return }
+        let a = CABasicAnimation(keyPath: "strokeEnd")
+        a.fromValue = p
+        a.toValue = 1
+        a.duration = remaining
+        a.timingFunction = CAMediaTimingFunction(name: .linear)
+        let f = Float(max(10, fps))
+        a.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: max(30, f), preferred: f)
+        fill.add(a, forKey: "progress")
     }
 }
 
@@ -293,7 +528,7 @@ struct HoverLift: ViewModifier {
     private var hover: Bool { get { hoverState.wrappedValue } nonmutating set { hoverState.wrappedValue = newValue } }
     func body(content: Content) -> some View {
         content
-            .scaleEffect(on && hover ? 1.08 : 1)
+            .scaleEffect(on && hover ? 1.06 : 1)
             .brightness(on && hover ? 0.06 : 0)
             .animation(Theme.snappy, value: hover)
             .onHover { if on { hover = $0 } }
@@ -321,8 +556,11 @@ struct GraficaPreview: View {
     private func comparsa(_ i: Int) -> Double {
         guard let t = aperto else { return 1 }
         if opzioni.animazioni == .ridotte { return min(1, max(0, (t - 0.05) / 0.12)) }
-        let start = opzioni.entrataScaglionata ? 0.035 + Double(i) * 0.045 : 0.12
-        return max(0, min(1.06, opzioni.animazioni.curva(t - start)))
+        if opzioni.entrataScaglionata {
+            let start = 0.10 + min(Double(i) * 0.035, 0.25)
+            return max(0, min(1.03, GraficaAnimazioni.molla(t - start, response: 0.4, damping: 0.82)))
+        }
+        return max(0, min(1.06, opzioni.animazioni.curva(t - 0.12)))
     }
 
     var body: some View {
@@ -343,10 +581,11 @@ struct GraficaPreview: View {
 
     private func reveal<V: View>(_ i: Int, _ v: V) -> some View {
         let c = comparsa(i)
-        let blur = opzioni.animazioni == .fluide || opzioni.entrataScaglionata
+        let k = 1 - min(1, c)
         return v.opacity(min(1, c))
-            .offset(y: (1 - min(1, c)) * 7)
-            .blur(radius: blur ? (1 - min(1, c)) * 5 : 0)
+            .offset(y: k * 8)
+            .scaleEffect(opzioni.entrataScaglionata ? 1 - 0.04 * k : 1, anchor: .top)
+            .blur(radius: opzioni.sfocature ? k * 6 : 0)
     }
 
     private var coverArt: some View {
@@ -475,6 +714,10 @@ struct GraficaSettings: View {
             }
             Text(L("Batteria: \(o.consumoTesto)")).font(.caption.weight(.semibold))
             Spacer()
+            if GraficaPrefs.limitata {
+                Label(L("Ridotta dal Mac"), systemImage: "leaf.fill").font(.caption).foregroundStyle(.green)
+                    .help(L("Con Riduci movimento o Risparmio energia attivi, Septem spegne da solo gli effetti più pesanti."))
+            }
             Text(L("Spazio: uguale")).font(.caption).foregroundStyle(.secondary)
                 .help(L("Gli effetti sono già dentro Septem: scegliere Plus non scarica niente."))
         }
@@ -495,6 +738,8 @@ struct GraficaSettings: View {
             Toggle(L("Barra della canzone fluida"), isOn: Binding(get: { o.barraFluida }, set: { v in g.imposta { $0.barraFluida = v } }))
             Toggle(L("Titoli lunghi che scorrono"), isOn: Binding(get: { o.titoliScorrevoli }, set: { v in g.imposta { $0.titoliScorrevoli = v } }))
             Toggle(L("Equalizzatore accanto alla canzone"), isOn: Binding(get: { o.equalizzatore }, set: { v in g.imposta { $0.equalizzatore = v } }))
+            Toggle(L("Cambio canzone animato"), isOn: Binding(get: { o.cambioBrano }, set: { v in g.imposta { $0.cambioBrano = v } }))
+            Toggle(L("Sfocature nelle transizioni"), isOn: Binding(get: { o.sfocature }, set: { v in g.imposta { $0.sfocature = v } }))
             Toggle(L("Icone animate"), isOn: Binding(get: { o.effettiIcone }, set: { v in g.imposta { $0.effettiIcone = v } }))
             Picker(L("Fotogrammi al secondo"), selection: Binding(get: { o.fps }, set: { v in g.imposta { $0.fps = v } })) {
                 Text("24").tag(24)
@@ -503,7 +748,7 @@ struct GraficaSettings: View {
                 Text("120").tag(120)
             }
             .pickerStyle(.segmented)
-            Text(L("Più fotogrammi = animazioni più lisce sugli schermi ProMotion, ma più batteria. 60 è un buon compromesso."))
+            Text(L("Più fotogrammi = movimento più liscio sugli schermi ProMotion. Barra, titoli ed equalizzatore li muove il sistema, quindi pesano poco."))
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
