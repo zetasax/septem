@@ -17,10 +17,17 @@ struct MusicTab: View {
                     .stagger(1, o.entrataScaglionata)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 8) {
-                        MarqueeText(text: t.name, font: .system(size: 16, weight: .semibold), on: o.titoliScorrevoli, fps: o.fps)
-                            // Canzone nuova: il titolo vecchio si sfoca e quello nuovo si mette a fuoco.
-                            .id(fluid ? t.name : "")
-                            .transition(fluid ? AnyTransition(.blurReplace) : .identity)
+                        if o.titoliScorrevoli {
+                            MarqueeText(text: t.name, font: .system(size: 16, weight: .semibold), on: true, fps: o.fps)
+                                // Canzone nuova: il titolo vecchio si sfoca e quello nuovo si mette a fuoco.
+                                .id(fluid ? t.name : "")
+                                .transition(fluid ? AnyTransition(.blurReplace) : .identity)
+                        } else {
+                            // Essenziale: identico a prima.
+                            Text(t.name).font(.system(size: 16, weight: .semibold)).lineLimit(1)
+                                .id(fluid ? t.name : "")
+                                .transition(fluid ? AnyTransition(.blurReplace) : .identity)
+                        }
                         if g.opzioni.equalizzatore {
                             VisualizerView(playing: spotify.isPlaying, color: NSColor(spotify.accent), animated: true,
                                            fps: g.opzioni.fps)
@@ -57,7 +64,7 @@ struct MusicTab: View {
                 .stagger(2, o.entrataScaglionata)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .animation(Theme.spring, value: t.name)
+            .animation(fluid ? Theme.spring : nil, value: t.name)
         } else {
             VStack(spacing: 10) {
                 Image(systemName: "music.note.list").font(.system(size: 26, weight: .semibold))
@@ -146,7 +153,7 @@ struct ProgressRow: View {
                 }
                 // Plus: come in Musica, la barra si ingrossa quando ci passi sopra.
                 .frame(height: fluida && hover ? 8 : 5)
-                .frame(maxHeight: .infinity)
+                .frame(maxHeight: .infinity, alignment: .center)
                 .animation(Theme.snappy, value: hover)
                 .onHover { h in if fluida { hover = h } }
                 .contentShape(Rectangle())
@@ -154,7 +161,7 @@ struct ProgressRow: View {
                     spotify.seek(to: Double(max(0, min(1, v.location.x / g.size.width))) * dur)
                 })
             }
-            .frame(height: 8)
+            .frame(height: fluida ? 8 : 5) // Essenziale: 5 come prima
             HStack {
                 Text(Fmt.clock(pos))
                 Spacer()
@@ -605,8 +612,9 @@ final class VisualizerNSView: NSView {
                 a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
                 a.beginTime = CACurrentMediaTime() + Double(i) * 0.08
                 // Cap the frame rate: a 4-bar equalizer doesn't need 120Hz ProMotion.
+                // Essenziale (24): esattamente come prima, 10–30 con preferenza 24.
                 let f = Float(max(10, fps))
-                a.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: f, preferred: f)
+                a.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: max(30, f), preferred: f)
                 b.add(a, forKey: "eq")
             } else {
                 b.transform = CATransform3DMakeScale(1, 0.22, 1)

@@ -369,10 +369,12 @@ struct GraficaPreview: View {
                 Spacer()
             })
             HStack(spacing: 12) {
-                reveal(1, coverArt
-                    .frame(width: 62, height: 62)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .shadow(color: .black.opacity(0.6), radius: 6, y: 3))
+                // Come nell'app vera (in tutti i livelli): la copertina ha il suo alone sfocato.
+                reveal(1, ZStack {
+                    coverArt.frame(width: 56, height: 56).blur(radius: 12).opacity(0.55)
+                    coverArt.frame(width: 62, height: 62)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                })
                 VStack(alignment: .leading, spacing: 3) {
                     reveal(2, HStack(spacing: 6) {
                         Text(L("Canzone di prova")).font(.system(size: 12, weight: .semibold))
