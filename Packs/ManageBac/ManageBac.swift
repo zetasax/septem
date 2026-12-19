@@ -578,14 +578,9 @@ struct LockTaskCard: View {
                 } else {
                     row(items[i])
                         .id(items[i].id + (model.importantOnly ? "-i" : "-a"))
-                        .transition(Grafica.shared.ricca
-                            // Plus: la scadenza nuova scivola dentro mettendosi a fuoco, la vecchia esce sfocandosi.
-                            ? .asymmetric(
-                                insertion: AnyTransition(BlurScale(scale: 0.97, blur: 6)).combined(with: .offset(x: model.forward ? 40 : -40)),
-                                removal: AnyTransition(BlurScale(scale: 0.97, blur: 6)).combined(with: .offset(x: model.forward ? -40 : 40)))
-                            : .asymmetric(
-                                insertion: .move(edge: model.forward ? .trailing : .leading).combined(with: .opacity),
-                                removal: .move(edge: model.forward ? .leading : .trailing).combined(with: .opacity)))
+                        .transition(.asymmetric(
+                            insertion: .move(edge: model.forward ? .trailing : .leading).combined(with: .opacity),
+                            removal: .move(edge: model.forward ? .leading : .trailing).combined(with: .opacity)))
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -596,7 +591,6 @@ struct LockTaskCard: View {
         .background(Palette.paper.opacity(0.16))
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Palette.ink.opacity(0.08)))
-        .modifier(PlusGlass(on: Grafica.shared.ricca, radius: 22))
         .foregroundStyle(Palette.ink)
         .shadow(color: Palette.paper.opacity(0.45), radius: 3, y: 1)
         .environment(\.colorScheme, .dark)

@@ -81,7 +81,6 @@ final class DesktopWidgetController: ObservableObject {
 }
 
 struct DesktopWidgetView: View {
-    @ObservedObject var g = Grafica.shared
     @ObservedObject var palette = PaletteWatcher.shared
     @ObservedObject var controller: DesktopWidgetController
     @ObservedObject var schedule: ScheduleModel
@@ -127,9 +126,6 @@ struct DesktopWidgetView: View {
             Text(Fmt.time(now))
                 .font(.system(size: 72, weight: .ultraLight))
                 .monospacedDigit()
-                // Plus: le cifre dell'orologio scorrono come quelle di macOS.
-                .contentTransition(g.ricca ? .numericText() : .identity)
-                .animation(g.ricca ? Theme.snappy : nil, value: Fmt.time(now))
         }
     }
 
@@ -141,22 +137,15 @@ struct DesktopWidgetView: View {
                 Text(cur.title).font(.system(size: 24, weight: .semibold)).lineLimit(1)
                 Text([cur.room, L("fino alle \(Fmt.time(cur.end))")].filter { !$0.isEmpty }.joined(separator: "  ·  "))
                     .font(.system(size: 12)).opacity(0.6)
-                GeometryReader { geo in
-                    // Plus: barra più spessa e arrotondata, che avanza liscia invece di scattare.
+                GeometryReader { g in
                     ZStack(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: g.ricca ? 2 : 0).fill(Palette.ink.opacity(0.18))
-                        RoundedRectangle(cornerRadius: g.ricca ? 2 : 0).fill(Palette.ink)
-                            .frame(width: geo.size.width * cur.progress(at: now))
-                            .animation(g.ricca ? .linear(duration: 1) : nil, value: now)
+                        Rectangle().fill(Palette.ink.opacity(0.18))
+                        Rectangle().fill(Palette.ink).frame(width: g.size.width * cur.progress(at: now))
                     }
                 }
-                .frame(height: g.ricca ? 4 : 2)
+                .frame(height: 2)
                 .padding(.top, 4)
             }
-            // Plus: quando cambia lezione la vecchia si sfoca e la nuova si mette a fuoco.
-            .id(g.ricca ? cur.id : "")
-            .transition(g.ricca ? AnyTransition(BlurScale(scale: 0.97, blur: 8)) : .identity)
-            .animation(g.ricca ? Theme.spring : nil, value: cur.id)
         }
         if st.current == nil && st.phase == .free {
             VStack(alignment: .leading, spacing: 4) {
@@ -180,8 +169,6 @@ struct DesktopWidgetView: View {
                     HStack(alignment: .lastTextBaseline, spacing: 2) {
                         Text(mins >= 60 ? "\(mins / 60):\(String(format: "%02d", mins % 60))" : "\(mins)")
                             .font(.system(size: 44, weight: .thin)).monospacedDigit()
-                            .contentTransition(g.ricca ? .numericText(countsDown: true) : .identity)
-                            .animation(g.ricca ? Theme.snappy : nil, value: mins)
                         Text(mins >= 60 ? "h" : "min").font(.system(size: 12, weight: .medium)).opacity(0.6)
                     }
                 }

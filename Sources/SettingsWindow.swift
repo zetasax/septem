@@ -474,7 +474,7 @@ struct CustomizeSettings: View {
             } header: {
                 Text(L("Grafica"))
             } footer: {
-                Text(L("Il notch resta nero come la fotocamera in entrambi i casi. Plus usa la scheda grafica solo mentre il notch è aperto."))
+                Text(L("Il notch resta sempre nero come la fotocamera. Essenziale è Septem com'era: il Plus si aggiunge sopra."))
                     .font(.caption).foregroundStyle(.secondary)
             }
 

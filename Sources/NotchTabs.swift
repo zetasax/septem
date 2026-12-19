@@ -6,45 +6,13 @@ import SwiftUI
 struct MusicTab: View {
     @ObservedObject var c: NotchController
     @ObservedObject var spotify: SpotifyManager
-    @ObservedObject var g = Grafica.shared
 
     var body: some View {
         if let t = spotify.track {
-            let o = g.opzioni
             HStack(spacing: 18) {
-                ZStack {
-                    BigArtwork(image: spotify.artwork, accent: spotify.accent, playing: spotify.isPlaying)
-                        .id(o.cambioBrano ? t.id : "")
-                        .transition(o.cambioBrano ? AnyTransition(BlurScale(blur: o.sfocature ? 10 : 0)) : .identity)
-                }
-                .frame(width: 118, height: 118)
-                .stagger(1, o.entrataScaglionata)
+                BigArtwork(image: spotify.artwork, accent: spotify.accent, playing: spotify.isPlaying)
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 8) {
-                        if o.titoliScorrevoli || o.cambioBrano {
-                            ZStack(alignment: .leading) {
-                                Group {
-                                    if o.titoliScorrevoli {
-                                        MarqueeText(text: t.name, fps: o.fps)
-                                    } else {
-                                        Text(t.name).font(.system(size: 16, weight: .semibold)).lineLimit(1)
-                                    }
-                                }
-                                // Canzone nuova: il titolo vecchio si sfoca e quello nuovo si mette a fuoco.
-                                .id(o.cambioBrano ? t.id : "")
-                                .transition(o.cambioBrano ? AnyTransition(BlurScale(scale: 0.98, blur: o.sfocature ? 6 : 0)) : .identity)
-                            }
-                        } else {
-                            // Essenziale: identico a prima.
-                            Text(t.name).font(.system(size: 16, weight: .semibold)).lineLimit(1)
-                        }
-                        if g.opzioni.equalizzatore {
-                            VisualizerView(playing: spotify.isPlaying, color: NSColor(spotify.accent), animated: true,
-                                           fps: g.opzioni.fps)
-                                .frame(width: 20, height: 13)
-                                .transition(.scale.combined(with: .opacity))
-                        }
-                    }
+                    Text(t.name).font(.system(size: 16, weight: .semibold)).lineLimit(1)
                     HStack(spacing: 5) {
                         if spotify.mediaActive, let icon = spotify.sourceIcon {
                             Image(nsImage: icon).resizable().frame(width: 13, height: 13)
@@ -54,11 +22,8 @@ struct MusicTab: View {
                             .font(.system(size: 13)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
                     }
                     .padding(.top, 2)
-                    .id(o.cambioBrano ? t.id : "")
-                    .transition(o.cambioBrano ? AnyTransition(BlurScale(scale: 0.98, blur: o.sfocature ? 6 : 0)) : .identity)
                     Spacer(minLength: 6)
-                    ProgressRow(spotify: spotify, fluida: o.barraFluida, fps: o.fps)
-                        .stagger(3, o.entrataScaglionata)
+                    ProgressRow(spotify: spotify)
                     Spacer(minLength: 6)
                     HStack(spacing: 14) {
                         control("backward.fill", size: 15) { spotify.previous() }
@@ -69,12 +34,9 @@ struct MusicTab: View {
                         control("chart.bar.xaxis", size: 12) { c.openStats() }
                         control("arrow.up.right", size: 12) { spotify.openSpotify() }
                     }
-                    .stagger(4, o.entrataScaglionata)
                 }
-                .stagger(2, o.entrataScaglionata)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .animation(o.cambioBrano ? .smooth(duration: 0.35) : nil, value: t.id)
         } else {
             VStack(spacing: 10) {
                 Image(systemName: "music.note.list").font(.system(size: 26, weight: .semibold))
@@ -102,7 +64,6 @@ struct MusicTab: View {
                 .frame(width: size + 8, height: size + 8)
         }
         .buttonStyle(PressableStyle())
-        .modifier(HoverLift(on: g.opzioni.effettiIcone))
     }
 }
 
@@ -131,11 +92,6 @@ struct BigArtwork: View {
 
 struct ProgressRow: View {
     @ObservedObject var spotify: SpotifyManager
-    /// Plus: la barra scorre liscia invece di saltare ogni secondo.
-    var fluida = false
-    var fps = 60
-    private let hoverState = State<Bool>(initialValue: false)
-    private var hover: Bool { get { hoverState.wrappedValue } nonmutating set { hoverState.wrappedValue = newValue } }
 
     var body: some View {
         // Ticks once per second only while the expanded music tab is on screen and music plays.
@@ -153,26 +109,16 @@ struct ProgressRow: View {
         let frac = min(1, max(0, pos / dur))
         return VStack(spacing: 4) {
             GeometryReader { g in
-                Group {
-                    if fluida {
-                        // Plus: la muove il sistema con una sola animazione fino a fine brano;
-                        // come in Musica si ingrossa quando ci passi sopra.
-                        ProgressLayerBar(fraction: frac, remaining: dur - pos, playing: spotify.isPlaying,
-                                         color: NSColor(spotify.accent), thickness: hover ? 8 : 5, fps: fps)
-                    } else {
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(Color.white.opacity(0.14))
-                            Capsule().fill(spotify.accent).frame(width: max(5, g.size.width * frac))
-                        }
-                    }
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.14))
+                    Capsule().fill(spotify.accent).frame(width: max(5, g.size.width * frac))
                 }
-                .onHover { h in if fluida { hover = h } }
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0).onEnded { v in
                     spotify.seek(to: Double(max(0, min(1, v.location.x / g.size.width))) * dur)
                 })
             }
-            .frame(height: fluida ? 8 : 5) // Essenziale: 5 come prima
+            .frame(height: 5)
             HStack {
                 Text(Fmt.clock(pos))
                 Spacer()
@@ -547,11 +493,9 @@ struct VisualizerView: NSViewRepresentable {
     var playing: Bool
     var color: NSColor
     var animated: Bool
-    var fps: Int = 24
 
     func makeNSView(context: Context) -> VisualizerNSView { VisualizerNSView(frame: .zero) }
     func updateNSView(_ v: VisualizerNSView, context: Context) {
-        v.fps = fps
         v.update(playing: playing, color: color, animated: animated)
     }
 }
@@ -560,7 +504,6 @@ final class VisualizerNSView: NSView {
     private var bars: [CALayer] = []
     private var animating = false
     private var wantAnimating = false
-    var fps = 24
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -623,9 +566,7 @@ final class VisualizerNSView: NSView {
                 a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
                 a.beginTime = CACurrentMediaTime() + Double(i) * 0.08
                 // Cap the frame rate: a 4-bar equalizer doesn't need 120Hz ProMotion.
-                // Essenziale (24): esattamente come prima, 10–30 con preferenza 24.
-                let f = Float(max(10, fps))
-                a.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: max(30, f), preferred: f)
+                a.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: 30, preferred: 24)
                 b.add(a, forKey: "eq")
             } else {
                 b.transform = CATransform3DMakeScale(1, 0.22, 1)

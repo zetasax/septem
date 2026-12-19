@@ -72,7 +72,6 @@ struct NotchRootView: View {
     @ObservedObject var homework: HomeworkStore
     @ObservedObject var stats: StatsStore
     @ObservedObject var battery: BatteryMonitor
-    @ObservedObject var g = Grafica.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -100,15 +99,6 @@ struct NotchRootView: View {
         .environment(\.colorScheme, .dark)
     }
 
-    /// Essenziale: sfuma e cresce. Fluide: in più si mette a fuoco come le notifiche di macOS. Ridotte: solo dissolvenza.
-    private func openTransition(_ scale: CGFloat) -> AnyTransition {
-        switch g.opzioni.animazioni {
-        case .ridotte: .opacity
-        case .essenziali: AnyTransition(.blurReplace).combined(with: .scale(scale: scale, anchor: .top))
-        case .fluide: AnyTransition(.blurReplace).combined(with: .scale(scale: scale - 0.04, anchor: .top)).combined(with: .offset(y: -6))
-        }
-    }
-
     private var glowColor: Color {
         if c.tab == .music || c.peek == .track { return spotify.accent }
         if let cur = schedule.status.current { return Color(hex: cur.colorHex) }
@@ -121,11 +111,21 @@ struct NotchRootView: View {
             CollapsedWings(c: c, spotify: spotify)
                 .transition(.opacity)
         case .peek:
-            PeekView(c: c, spotify: spotify, schedule: schedule, battery: battery)
-                .transition(openTransition(0.94))
+            if PlusMotion.on {
+                PeekView(c: c, spotify: spotify, schedule: schedule, battery: battery)
+                    .transition(PlusMotion.open(0.94))
+            } else {
+                PeekView(c: c, spotify: spotify, schedule: schedule, battery: battery)
+                    .transition(.blurReplace.combined(with: .scale(0.94, anchor: .top)))
+            }
         case .expanded:
-            ExpandedView(c: c, spotify: spotify, schedule: schedule, homework: homework, stats: stats, battery: battery)
-                .transition(openTransition(0.9))
+            if PlusMotion.on {
+                ExpandedView(c: c, spotify: spotify, schedule: schedule, homework: homework, stats: stats, battery: battery)
+                    .transition(PlusMotion.open(0.9))
+            } else {
+                ExpandedView(c: c, spotify: spotify, schedule: schedule, homework: homework, stats: stats, battery: battery)
+                    .transition(.blurReplace.combined(with: .scale(0.9, anchor: .top)))
+            }
         }
     }
 }
@@ -135,7 +135,6 @@ struct NotchRootView: View {
 struct CollapsedWings: View {
     @ObservedObject var c: NotchController
     @ObservedObject var spotify: SpotifyManager
-    @ObservedObject var g = Grafica.shared
 
     var body: some View {
         HStack(spacing: 0) {
@@ -148,35 +147,26 @@ struct CollapsedWings: View {
         .opacity(c.activity == .none ? 0 : 1)
     }
 
-    /// Fluide: le due "ali" nascono dalla fotocamera e scivolano verso l'esterno. Altrimenti come sempre.
-    private func wing(_ anchor: UnitPoint) -> AnyTransition {
-        let o = g.opzioni
-        guard o.animazioni == .fluide else { return .scale.combined(with: .opacity) }
-        return AnyTransition(BlurScale(scale: 1, blur: o.sfocature ? 8 : 0))
-            .combined(with: .scale(scale: 0.4, anchor: anchor))
-            .combined(with: .offset(x: anchor == .trailing ? 10 : -10))
-    }
-
     @ViewBuilder private var left: some View {
         switch c.activity {
         case .none: EmptyView()
         case .music:
             ArtworkThumb(image: spotify.artwork, size: 22, radius: 6)
-                .transition(wing(.trailing))
+                .transition(PlusMotion.on ? PlusMotion.wing(.trailing) : .scale.combined(with: .opacity))
         case .claude:
             ClaudeGlyph(size: 18)
                 .phaseAnimator([1.0, 0.55]) { v, p in v.opacity(p) } animation: { _ in .easeInOut(duration: 1.1) }
-                .transition(wing(.trailing))
+                .transition(PlusMotion.on ? PlusMotion.wing(.trailing) : .scale.combined(with: .opacity))
         case .lesson(let symbol, let hex, _):
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(Color(hex: hex))
-                .transition(wing(.trailing))
+                .transition(PlusMotion.on ? PlusMotion.wing(.trailing) : .scale.combined(with: .opacity))
         case .focus:
             Image(systemName: "timer")
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(.white)
-                .transition(wing(.trailing))
+                .transition(PlusMotion.on ? PlusMotion.wing(.trailing) : .scale.combined(with: .opacity))
         }
     }
 
@@ -187,7 +177,7 @@ struct CollapsedWings: View {
             VisualizerView(playing: spotify.isPlaying, color: NSColor(spotify.accent),
                            animated: Prefs.bool(Prefs.visualizer))
                 .frame(width: 18, height: 13)
-                .transition(wing(.leading))
+                .transition(PlusMotion.on ? PlusMotion.wing(.leading) : .scale.combined(with: .opacity))
         case .claude(let text):
             Text(text)
                 .font(.system(size: 12, weight: .bold, design: .rounded))
@@ -195,7 +185,7 @@ struct CollapsedWings: View {
                 .foregroundStyle(text == "!" ? Color.yellow : claudeCoral)
                 .lineLimit(1)
                 .fixedSize()
-                .transition(wing(.leading))
+                .transition(PlusMotion.on ? PlusMotion.wing(.leading) : .scale.combined(with: .opacity))
         case .focus(let text):
             Text(text)
                 .font(.system(size: 12, weight: .bold, design: .rounded))
@@ -203,7 +193,7 @@ struct CollapsedWings: View {
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .fixedSize()
-                .transition(wing(.leading))
+                .transition(PlusMotion.on ? PlusMotion.wing(.leading) : .scale.combined(with: .opacity))
         case .lesson(_, let hex, let text):
             Text(text)
                 .font(.system(size: 12, weight: .bold, design: .rounded))
@@ -212,7 +202,7 @@ struct CollapsedWings: View {
                 .contentTransition(.numericText(countsDown: true))
                 .lineLimit(1)
                 .fixedSize()
-                .transition(wing(.leading))
+                .transition(PlusMotion.on ? PlusMotion.wing(.leading) : .scale.combined(with: .opacity))
         }
     }
 }
@@ -385,23 +375,23 @@ struct ExpandedView: View {
     @ObservedObject var homework: HomeworkStore
     @ObservedObject var stats: StatsStore
     @ObservedObject var battery: BatteryMonitor
-    @ObservedObject var g = Grafica.shared
     @Namespace private var tabNS
-    /// Verso dove scorre la scheda nuova (Plus): a destra se è dopo quella di prima, a sinistra se è prima.
-    private let forwardState = State<Bool>(initialValue: true)
-    private var forward: Bool { get { forwardState.wrappedValue } nonmutating set { forwardState.wrappedValue = newValue } }
 
     var body: some View {
         VStack(spacing: 0) {
             Color.clear.frame(height: c.geo.notchHeight) // camera neck: the menu-bar row stays untouched
             header
-                .stagger(0, g.opzioni.entrataScaglionata)
                 .padding(.top, 8)
                 .fixedSize(horizontal: false, vertical: true)
                 .layoutPriority(1) // le schede restano sempre visibili
             ZStack {
                 switch c.tab {
-                case .music: MusicTab(c: c, spotify: spotify).transition(tabTransition)
+                case .music:
+                    if PlusMotion.on {
+                        MusicTabPlus(c: c, spotify: spotify).transition(PlusMotion.tab)
+                    } else {
+                        MusicTab(c: c, spotify: spotify).transition(tabTransition)
+                    }
                 case .school: SchoolTab(schedule: schedule, homework: homework).transition(tabTransition)
                 case .homework: HomeworkTab(schedule: schedule, homework: homework).transition(tabTransition)
                 case .stats: StatsTab(c: c, stats: stats, spotify: spotify).transition(tabTransition)
@@ -434,22 +424,13 @@ struct ExpandedView: View {
     }
 
     private var tabTransition: AnyTransition {
-        switch g.opzioni.animazioni {
-        case .ridotte: .opacity
-        case .essenziali: .asymmetric(insertion: .opacity.combined(with: .offset(y: 6)), removal: .opacity)
-        // Come le pagine di macOS: la scheda nuova entra dal lato giusto mettendosi a fuoco, la vecchia esce dall'altro.
-        case .fluide: .asymmetric(
-            insertion: AnyTransition(.blurReplace).combined(with: .offset(x: forward ? 26 : -26)),
-            removal: AnyTransition(.blurReplace).combined(with: .offset(x: forward ? -26 : 26)))
-        }
+        .asymmetric(insertion: .opacity.combined(with: .offset(y: 6)), removal: .opacity)
     }
 
     private var header: some View {
         HStack(spacing: 4) {
             ForEach(c.visibleTabs) { t in
                 Button {
-                    let tabs = c.visibleTabs
-                    forward = (tabs.firstIndex(of: t) ?? 0) >= (tabs.firstIndex(of: c.tab) ?? 0)
                     withAnimation(Theme.snappy) { c.tab = t }
                 } label: {
                     Group {
@@ -463,7 +444,6 @@ struct ExpandedView: View {
                             Image(systemName: t.symbol)
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(c.tab == t ? Color.white : Color.white.opacity(0.45))
-                                .symbolEffect(.bounce.down, options: .speed(1.4), value: g.opzioni.effettiIcone && c.tab == t)
                         }
                     }
                         .frame(width: 30, height: 22)

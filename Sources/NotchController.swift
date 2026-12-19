@@ -350,9 +350,9 @@ final class NotchController: ObservableObject {
 
     /// Animate the SwiftUI shape; the window only grows instantly (invisible) and shrinks after the animation,
     /// so the transparent area never blocks clicks on the menu bar.
-    private func transition(_ moto: NotchMoto, _ change: () -> Void) {
+    private func transition(_ moto: NotchMoto = .evento, _ change: () -> Void) {
         let before = panel.frame
-        withAnimation(GraficaPrefs.attive.animazioni.molla(moto)) { change() }
+        withAnimation(PlusMotion.molla(moto)) { change() }
         let union = before.union(targetFrame)
         if union != panel.frame { panel.setFrame(union, display: true) }
         container.updateTrackingAreas()
@@ -428,7 +428,7 @@ final class NotchController: ObservableObject {
     func showPeek(_ p: Peek, duration: Double = 3.4) {
         guard mode != .expanded else { return }
         peekTask?.cancel()
-        transition(.evento) {
+        transition {
             peek = p
             mode = .peek
         }
@@ -448,7 +448,7 @@ final class NotchController: ObservableObject {
         let new = computeActivity()
         guard new != activity else { return }
         if mode == .collapsed {
-            transition(.evento) { activity = new }
+            transition { activity = new }
         } else {
             activity = new
         }

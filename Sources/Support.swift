@@ -99,9 +99,8 @@ enum Storage {
 // MARK: - Theme
 
 enum Theme {
-    // Dipendono dal livello di grafica (Impostazioni › Personalizza › Grafica).
-    static var spring: Animation { GraficaPrefs.attive.animazioni.spring }
-    static var snappy: Animation { GraficaPrefs.attive.animazioni.snappy }
+    static let spring = Animation.spring(response: 0.42, dampingFraction: 0.8, blendDuration: 0)
+    static let snappy = Animation.spring(response: 0.3, dampingFraction: 0.86, blendDuration: 0)
     static let spotifyGreen = Color(hex: "#1DB954")
     static var it: Locale { Lingua.locale }
 }

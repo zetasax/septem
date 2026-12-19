@@ -3,11 +3,11 @@ import SwiftUI
 
 // MARK: - Livelli di grafica
 //
-// Essenziale: quello di sempre, pensato per consumare pochissimo.
-// Plus: molle più morbide, elementi che entrano a cascata, barra della canzone fluida, titoli che scorrono,
-//       equalizzatore, icone che reagiscono, tutto in stile macOS. Consuma un po' di più.
-// Il notch resta sempre nero pieno in ogni livello: deve sembrare un tutt'uno con la fotocamera.
-// Personalizzata: scegli tu ogni effetto (Impostazioni › Personalizza › Grafica › Avanzate).
+// Essenziale: Septem com'era nella 1.7, identico. I suoi file non sanno niente del Plus:
+//             c'è solo uno "scambio" che, se hai scelto Plus, mostra al posto loro le viste di questo file.
+// Plus:       vetro vero di macOS (sfoca quello che c'è dietro) con i colori della canzone che si muovono
+//             piano, più movimenti curati nel notch. Il notch resta sempre nero pieno, come la fotocamera.
+// Personalizzata: il Plus con gli effetti scelti uno per uno.
 
 enum GraficaLivello: String, CaseIterable, Identifiable {
     case essenziale, plus, personalizzata
@@ -21,7 +21,7 @@ enum GraficaLivello: String, CaseIterable, Identifiable {
     }
 }
 
-/// Quanto si muove l'interfaccia.
+/// Quanto si muove l'interfaccia (solo Plus).
 enum GraficaAnimazioni: Int, CaseIterable, Identifiable {
     case ridotte = 0, essenziali = 1, fluide = 2
     var id: Int { rawValue }
@@ -36,41 +36,39 @@ enum GraficaAnimazioni: Int, CaseIterable, Identifiable {
 
 struct GraficaOpzioni: Equatable {
     var animazioni: GraficaAnimazioni
-    /// Aprendo il notch, schede, copertina, titolo e comandi arrivano uno dopo l'altro.
+    /// Vetro di macOS dietro le schede del blocco: sfoca lo sfondo che c'è dietro (costa: il Mac lo ricalcola sempre).
+    var vetro: Bool
+    /// I colori della copertina si muovono piano dentro il vetro (costa: animazione continua).
+    var coloriInMovimento: Bool
+    /// Aprendo il notch il contenuto arriva dopo la forma, un elemento alla volta.
     var entrataScaglionata: Bool
-    /// La barra della canzone scorre liscia invece di saltare ogni secondo.
+    /// Barre delle canzoni che scorrono lisce invece di saltare ogni secondo.
     var barraFluida: Bool
-    /// I titoli troppo lunghi scorrono, come in Musica.
+    /// I titoli troppo lunghi scorrono.
     var titoliScorrevoli: Bool
-    /// Equalizzatore accanto al titolo della canzone.
+    /// Equalizzatore accanto al titolo nel notch.
     var equalizzatore: Bool
-    /// Icone e pulsanti che reagiscono (rimbalzo, sollevamento al passaggio del mouse).
-    var effettiIcone: Bool
-    /// Cambio canzone: copertina, titolo e artista si sfocano e tornano a fuoco.
+    /// Cambio canzone: copertina e titoli si sfocano e tornano a fuoco.
     var cambioBrano: Bool
-    /// Sfocature nelle transizioni (l'effetto più costoso: in Risparmio energia si spegne da solo).
+    /// Sfocature nelle transizioni.
     var sfocature: Bool
     /// Fotogrammi al secondo massimi per le animazioni continue.
     var fps: Int
 
-    // Il notch resta sempre nero pieno: nessuna opzione lo colora.
-    static let essenziale = GraficaOpzioni(animazioni: .essenziali, entrataScaglionata: false, barraFluida: false,
-                                           titoliScorrevoli: false, equalizzatore: false, effettiIcone: false,
-                                           cambioBrano: false, sfocature: false, fps: 24)
-    static let plus = GraficaOpzioni(animazioni: .fluide, entrataScaglionata: true, barraFluida: true,
-                                     titoliScorrevoli: true, equalizzatore: true, effettiIcone: true,
-                                     cambioBrano: true, sfocature: true, fps: 60)
+    static let plus = GraficaOpzioni(animazioni: .fluide, vetro: true, coloriInMovimento: true, entrataScaglionata: true,
+                                     barraFluida: true, titoliScorrevoli: true, equalizzatore: true, cambioBrano: true,
+                                     sfocature: true, fps: 60)
 
-    /// 0…10: quanto pesa sulla batteria rispetto a Essenziale.
+    /// 0…10: quanto pesa sulla batteria in più rispetto a Essenziale. Il vetro e i colori in movimento
+    /// sono le voci vere: lavorano di continuo mentre le schede sono a schermo.
     var consumo: Int {
-        // Barra e titoli li muove il sistema (Core Animation): pesano poco. Le sfocature sono la voce più cara.
-        var s = animazioni.rawValue * 2
-        if entrataScaglionata { s += 1 }
+        var s = 0
+        if vetro { s += 2 }
+        if coloriInMovimento { s += 3 }
         if barraFluida { s += 1 }
         if titoliScorrevoli { s += 1 }
         if equalizzatore { s += 1 }
-        if effettiIcone || cambioBrano { s += 1 }
-        if sfocature { s += 1 }
+        if animazioni == .fluide { s += 1 }
         if fps >= 120 { s += 1 }
         return min(10, s)
     }
@@ -85,18 +83,12 @@ struct GraficaOpzioni: Equatable {
     }
 }
 
-/// Le scelte vivono in UserDefaults, così anche il codice fuori dalle viste (molle, animazioni) le legge.
 enum GraficaPrefs {
     static let livello = "grafica.livello"
-    static let animazioni = "grafica.animazioni"
-    static let entrataScaglionata = "grafica.entrataScaglionata"
-    static let barraFluida = "grafica.barraFluida"
-    static let titoliScorrevoli = "grafica.titoliScorrevoli"
-    static let equalizzatore = "grafica.equalizzatore"
-    static let effettiIcone = "grafica.effettiIcone"
-    static let cambioBrano = "grafica.cambioBrano"
-    static let sfocature = "grafica.sfocature"
-    static let fps = "grafica.fps"
+    private static let prefix = "grafica.plus."
+
+    /// Solo per le foto di controllo (CI): le viste AppKit non si possono fotografare, quindi si disegnano in SwiftUI.
+    static var foto = false
 
     static var livelloScelto: GraficaLivello {
         GraficaLivello(rawValue: UserDefaults.standard.string(forKey: livello) ?? "") ?? .essenziale
@@ -105,41 +97,49 @@ enum GraficaPrefs {
     static var personalizzate: GraficaOpzioni {
         let d = UserDefaults.standard
         let base = GraficaOpzioni.plus
-        func b(_ k: String, _ def: Bool) -> Bool { d.object(forKey: k) == nil ? def : d.bool(forKey: k) }
+        func b(_ k: String, _ def: Bool) -> Bool { d.object(forKey: prefix + k) == nil ? def : d.bool(forKey: prefix + k) }
+        let a = d.object(forKey: prefix + "animazioni") == nil ? base.animazioni.rawValue : d.integer(forKey: prefix + "animazioni")
+        let f = d.integer(forKey: prefix + "fps")
         return GraficaOpzioni(
-            animazioni: GraficaAnimazioni(rawValue: d.object(forKey: animazioni) == nil ? base.animazioni.rawValue : d.integer(forKey: animazioni)) ?? .fluide,
-            entrataScaglionata: b(entrataScaglionata, base.entrataScaglionata),
-            barraFluida: b(barraFluida, base.barraFluida),
-            titoliScorrevoli: b(titoliScorrevoli, base.titoliScorrevoli),
-            equalizzatore: b(equalizzatore, base.equalizzatore),
-            effettiIcone: b(effettiIcone, base.effettiIcone),
-            cambioBrano: b(cambioBrano, base.cambioBrano),
-            sfocature: b(sfocature, base.sfocature),
-            fps: d.integer(forKey: fps) == 0 ? base.fps : d.integer(forKey: fps))
+            animazioni: GraficaAnimazioni(rawValue: a) ?? .fluide,
+            vetro: b("vetro", base.vetro),
+            coloriInMovimento: b("coloriInMovimento", base.coloriInMovimento),
+            entrataScaglionata: b("entrataScaglionata", base.entrataScaglionata),
+            barraFluida: b("barraFluida", base.barraFluida),
+            titoliScorrevoli: b("titoliScorrevoli", base.titoliScorrevoli),
+            equalizzatore: b("equalizzatore", base.equalizzatore),
+            cambioBrano: b("cambioBrano", base.cambioBrano),
+            sfocature: b("sfocature", base.sfocature),
+            fps: f == 0 ? base.fps : f)
     }
 
-    static func opzioni(for l: GraficaLivello) -> GraficaOpzioni {
-        switch l {
-        case .essenziale: .essenziale
-        case .plus: .plus
-        case .personalizzata: personalizzate
-        }
+    static func salva(_ o: GraficaOpzioni) {
+        let d = UserDefaults.standard
+        d.set(o.animazioni.rawValue, forKey: prefix + "animazioni")
+        d.set(o.vetro, forKey: prefix + "vetro")
+        d.set(o.coloriInMovimento, forKey: prefix + "coloriInMovimento")
+        d.set(o.entrataScaglionata, forKey: prefix + "entrataScaglionata")
+        d.set(o.barraFluida, forKey: prefix + "barraFluida")
+        d.set(o.titoliScorrevoli, forKey: prefix + "titoliScorrevoli")
+        d.set(o.equalizzatore, forKey: prefix + "equalizzatore")
+        d.set(o.cambioBrano, forKey: prefix + "cambioBrano")
+        d.set(o.sfocature, forKey: prefix + "sfocature")
+        d.set(o.fps, forKey: prefix + "fps")
     }
 
-    /// Le opzioni in uso adesso. Essenziale non cambia mai; Plus e Personalizzata si calmano da sole
-    /// con "Riduci movimento" (Accessibilità) e con il Risparmio energia del Mac.
+    /// Le opzioni Plus in uso adesso. Con "Riduci movimento" o Risparmio energia il Plus si calma da solo.
     static var attive: GraficaOpzioni {
-        let l = livelloScelto
-        var o = opzioni(for: l)
-        guard l != .essenziale else { return o }
+        var o = livelloScelto == .personalizzata ? personalizzate : .plus
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             o.animazioni = .ridotte
+            o.coloriInMovimento = false
             o.entrataScaglionata = false
             o.titoliScorrevoli = false
             o.cambioBrano = false
             o.sfocature = false
         }
         if ProcessInfo.processInfo.isLowPowerModeEnabled {
+            o.coloriInMovimento = false
             o.sfocature = false
             o.titoliScorrevoli = false
             o.fps = min(o.fps, 30)
@@ -147,26 +147,22 @@ enum GraficaPrefs {
         return o
     }
 
-    /// Solo per le foto di controllo (CI): le viste AppKit non si possono fotografare.
-    static var foto = false
-
-    /// Vero se il Mac sta limitando gli effetti (per dirlo nelle Impostazioni).
     static var limitata: Bool {
         livelloScelto != .essenziale
             && (NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || ProcessInfo.processInfo.isLowPowerModeEnabled)
     }
 }
 
-/// Avvisa le viste quando cambi grafica, così si aggiornano subito.
+/// Avvisa le viste quando cambi grafica (o il Mac attiva Riduci movimento / Risparmio energia).
 @MainActor
 final class Grafica: ObservableObject {
     static let shared = Grafica()
-    @Published private(set) var opzioni = GraficaPrefs.attive
     @Published private(set) var livello = GraficaPrefs.livelloScelto
+    @Published private(set) var opzioni = GraficaPrefs.attive
     private var observers: [NSObjectProtocol] = []
 
-    /// Plus o Personalizzata: widget e schermata di blocco usano l'aspetto ricco (vetro, colori della copertina).
-    var ricca: Bool { livello != .essenziale }
+    /// Vero con Plus o Personalizzata.
+    var plus: Bool { livello != .essenziale }
 
     private init() {
         let refresh: @Sendable (Notification) -> Void = { _ in
@@ -185,93 +181,104 @@ final class Grafica: ObservableObject {
 
     /// Cambia un'opzione avanzata: da quel momento la grafica è "Personalizzata".
     func imposta(_ change: (inout GraficaOpzioni) -> Void) {
-        var o = opzioni
+        var o = GraficaPrefs.livelloScelto == .personalizzata ? GraficaPrefs.personalizzate : .plus
         change(&o)
-        let d = UserDefaults.standard
-        d.set(o.animazioni.rawValue, forKey: GraficaPrefs.animazioni)
-        d.set(o.entrataScaglionata, forKey: GraficaPrefs.entrataScaglionata)
-        d.set(o.barraFluida, forKey: GraficaPrefs.barraFluida)
-        d.set(o.titoliScorrevoli, forKey: GraficaPrefs.titoliScorrevoli)
-        d.set(o.equalizzatore, forKey: GraficaPrefs.equalizzatore)
-        d.set(o.effettiIcone, forKey: GraficaPrefs.effettiIcone)
-        d.set(o.cambioBrano, forKey: GraficaPrefs.cambioBrano)
-        d.set(o.sfocature, forKey: GraficaPrefs.sfocature)
-        d.set(o.fps, forKey: GraficaPrefs.fps)
-        d.set(GraficaLivello.personalizzata.rawValue, forKey: GraficaPrefs.livello)
+        GraficaPrefs.salva(o)
+        UserDefaults.standard.set(GraficaLivello.personalizzata.rawValue, forKey: GraficaPrefs.livello)
         aggiorna()
     }
 
-    private func aggiorna() {
-        withAnimation(Theme.spring) {
+    func aggiorna() {
+        withAnimation(.easeInOut(duration: 0.4)) {
             livello = GraficaPrefs.livelloScelto
             opzioni = GraficaPrefs.attive
         }
     }
 }
 
-// MARK: - Molle (le usa Theme.spring / Theme.snappy)
+// MARK: - Movimenti del notch (Plus). Con Essenziale restituiscono esattamente quelli di sempre.
 
-/// Che tipo di movimento sta facendo il notch: ognuno ha la sua molla (solo con animazioni Fluide).
 enum NotchMoto { case apre, chiude, evento }
 
 extension GraficaAnimazioni {
-    /// La molla di sempre (Essenziale non cambia).
-    var spring: Animation {
+    func molla(_ moto: NotchMoto) -> Animation {
+        switch self {
+        case .ridotte: return .easeOut(duration: 0.14)
+        case .essenziali: return Theme.spring
+        case .fluide:
+            switch moto {
+            // Si apre con un filo di rimbalzo, si chiude secca, rimbalza di più solo quando qualcosa spunta da solo.
+            case .apre: return .spring(response: 0.45, dampingFraction: 0.8, blendDuration: 0)
+            case .chiude: return .spring(response: 0.38, dampingFraction: 1.0, blendDuration: 0)
+            case .evento: return .spring(response: 0.5, dampingFraction: 0.7, blendDuration: 0)
+            }
+        }
+    }
+
+    /// Il contenuto che entra dopo la forma.
+    var contenuto: Animation {
         switch self {
         case .ridotte: .easeOut(duration: 0.14)
-        case .essenziali: .spring(response: 0.42, dampingFraction: 0.8, blendDuration: 0)
-        case .fluide: .spring(response: 0.45, dampingFraction: 0.8, blendDuration: 0)
+        case .essenziali: Theme.spring
+        case .fluide: .spring(response: 0.4, dampingFraction: 0.82, blendDuration: 0)
         }
-    }
-
-    /// Fluide: si apre con un filo di rimbalzo, si chiude secca, e rimbalza di più solo quando
-    /// qualcosa "spunta" da solo (cambio canzone, avviso). Negli altri livelli è la molla di sempre.
-    func molla(_ moto: NotchMoto) -> Animation {
-        guard self == .fluide else { return spring }
-        switch moto {
-        case .apre: return .spring(response: 0.45, dampingFraction: 0.8, blendDuration: 0)
-        case .chiude: return .spring(response: 0.38, dampingFraction: 1.0, blendDuration: 0)
-        case .evento: return .spring(response: 0.5, dampingFraction: 0.7, blendDuration: 0)
-        }
-    }
-
-    /// Il contenuto che entra dopo la forma: più svelto e quasi senza rimbalzo.
-    var contenuto: Animation {
-        self == .fluide ? .spring(response: 0.4, dampingFraction: 0.82, blendDuration: 0) : spring
-    }
-
-    /// Schede, pulsanti, piccoli cambi.
-    var snappy: Animation {
-        switch self {
-        case .ridotte: .easeOut(duration: 0.1)
-        case .essenziali: .spring(response: 0.3, dampingFraction: 0.86, blendDuration: 0)
-        case .fluide: .spring(response: 0.34, dampingFraction: 0.74, blendDuration: 0.05)
-        }
-    }
-
-    /// Valore di una molla nel tempo t (secondi), da 0 a 1: serve alle anteprime e alle foto.
-    func curva(_ t: Double) -> Double {
-        switch self {
-        case .ridotte:
-            let x = min(1, t / 0.14)
-            return 1 - pow(1 - x, 3)
-        case .essenziali: return Self.molla(t, response: 0.42, damping: 0.8)
-        case .fluide: return Self.molla(t, response: 0.45, damping: 0.8)
-        }
-    }
-
-    static func molla(_ t: Double, response: Double, damping z: Double) -> Double {
-        guard t > 0 else { return 0 }
-        let w0 = 2 * Double.pi / response
-        let wd = w0 * sqrt(max(0.0001, 1 - z * z))
-        return 1 - exp(-z * w0 * t) * (cos(wd * t) + (z * w0 / wd) * sin(wd * t))
     }
 }
 
-// MARK: - Effetti riutilizzabili
+@MainActor
+enum PlusMotion {
+    static var on: Bool { GraficaPrefs.livelloScelto != .essenziale }
 
-/// Entrata a cascata: il contenuto arriva un attimo dopo la forma, un elemento alla volta,
-/// da sfocato e leggermente piccolo a nitido. In chiusura sparisce tutto insieme (lo fa la transizione).
+    /// Essenziale: Theme.spring, come sempre.
+    static func molla(_ m: NotchMoto) -> Animation {
+        on ? GraficaPrefs.attive.animazioni.molla(m) : Theme.spring
+    }
+
+    /// Apertura del notch (Plus): il contenuto si mette a fuoco scendendo dalla fotocamera.
+    static func open(_ scale: CGFloat) -> AnyTransition {
+        let o = GraficaPrefs.attive
+        switch o.animazioni {
+        case .ridotte: return .opacity
+        case .essenziali: return AnyTransition(.blurReplace).combined(with: .scale(scale: scale, anchor: .top))
+        case .fluide:
+            return AnyTransition(BlurScale(scale: scale - 0.04, blur: o.sfocature ? 10 : 0))
+                .combined(with: .offset(y: -6))
+        }
+    }
+
+    /// Cambio scheda (Plus).
+    static var tab: AnyTransition {
+        let o = GraficaPrefs.attive
+        if o.animazioni == .ridotte { return .opacity }
+        return .asymmetric(insertion: AnyTransition(BlurScale(scale: 0.98, blur: o.sfocature ? 6 : 0)).combined(with: .offset(y: 8)),
+                           removal: .opacity)
+    }
+
+    /// Le "ali" del notch chiuso nascono dalla fotocamera e scivolano verso l'esterno (Plus).
+    static func wing(_ anchor: UnitPoint) -> AnyTransition {
+        let o = GraficaPrefs.attive
+        guard o.animazioni == .fluide else { return .scale.combined(with: .opacity) }
+        return AnyTransition(BlurScale(scale: 1, blur: o.sfocature ? 8 : 0))
+            .combined(with: .scale(scale: 0.4, anchor: anchor))
+            .combined(with: .offset(x: anchor == .trailing ? 10 : -10))
+    }
+}
+
+// MARK: - Effetti riutilizzabili (Plus)
+
+/// Si rimpicciolisce e si sfoca uscendo, si mette a fuoco entrando.
+struct BlurScale: Transition {
+    var scale: CGFloat = 0.92
+    var blur: CGFloat = 10
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        content
+            .scaleEffect(phase.isIdentity ? 1 : scale)
+            .blur(radius: phase.isIdentity ? 0 : blur)
+            .opacity(phase.isIdentity ? 1 : 0)
+    }
+}
+
+/// Entrata a cascata: ogni elemento arriva un attimo dopo il precedente, da sfocato e un po' piccolo a nitido.
 struct Stagger: ViewModifier {
     var index: Int
     var on: Bool
@@ -288,8 +295,7 @@ struct Stagger: ViewModifier {
             .blur(radius: visible || !o.sfocature ? 0 : 6)
             .onAppear {
                 guard on, !shown else { return }
-                let ritardo = 0.10 + min(Double(index) * 0.035, 0.25)
-                withAnimation(o.animazioni.contenuto.delay(ritardo)) { shown = true }
+                withAnimation(o.animazioni.contenuto.delay(0.10 + min(Double(index) * 0.035, 0.25))) { shown = true }
             }
     }
 }
@@ -298,21 +304,229 @@ extension View {
     func stagger(_ index: Int, _ on: Bool) -> some View { modifier(Stagger(index: index, on: on)) }
 }
 
-/// Cambio canzone / contenuto: il vecchio si rimpicciolisce e si sfoca, il nuovo si mette a fuoco.
-struct BlurScale: Transition {
-    var scale: CGFloat = 0.92
-    var blur: CGFloat = 10
-    func body(content: Content, phase: TransitionPhase) -> some View {
-        content
-            .scaleEffect(phase.isIdentity ? 1 : scale)
-            .blur(radius: phase.isIdentity ? 0 : blur)
-            .opacity(phase.isIdentity ? 1 : 0)
+/// Pulsante Plus: cerchio di vetro al passaggio del mouse, si schiaccia e torna su con una molla.
+struct PlusPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Corpo(configuration: configuration) }
+    private struct Corpo: View {
+        let configuration: ButtonStyleConfiguration
+        private let hoverState = State<Bool>(initialValue: false)
+        private var hover: Bool { get { hoverState.wrappedValue } nonmutating set { hoverState.wrappedValue = newValue } }
+        var body: some View {
+            configuration.label
+                .padding(8)
+                .background(Circle().fill(Color.white.opacity(hover ? 0.14 : 0)))
+                .scaleEffect(configuration.isPressed ? 0.86 : (hover ? 1.06 : 1))
+                .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
+                .animation(.spring(response: 0.3, dampingFraction: 0.8), value: hover)
+                .onHover { hover = $0 }
+                .contentShape(Circle())
+        }
     }
 }
 
-// MARK: - Titolo che scorre (Core Animation: lo muove il sistema, l'app non lavora a ogni fotogramma)
+// MARK: - Colori della copertina
 
-/// Se il titolo non ci sta: aspetta 2 s, scorre a 30 pt/s per tre giri e si ferma. Bordi sfumati nel nero.
+@MainActor
+enum ArtworkColors {
+    private static var cache: [ObjectIdentifier: [NSColor]] = [:]
+
+    /// Tre colori vivi presi dalla copertina (calcolati una volta per copertina, su un'immagine 10×10).
+    static func of(_ image: NSImage?, fallback: NSColor) -> [NSColor] {
+        guard let image else { return [fallback, darker(fallback), fallback.withAlphaComponent(0.8)] }
+        if let c = cache[ObjectIdentifier(image)] { return c }
+        let n = 10
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: n, pixelsHigh: n, bitsPerSample: 8,
+                                         samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                         bytesPerRow: 0, bitsPerPixel: 0) else { return [fallback, fallback, fallback] }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        image.draw(in: NSRect(x: 0, y: 0, width: n, height: n))
+        NSGraphicsContext.restoreGraphicsState()
+
+        var pool: [(h: CGFloat, s: CGFloat, b: CGFloat, score: CGFloat)] = []
+        for x in 0..<n {
+            for y in 0..<n {
+                guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
+                var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+                c.getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+                guard b > 0.12 else { continue }
+                pool.append((h, s, b, s * 0.75 + b * 0.25))
+            }
+        }
+        pool.sort { $0.score > $1.score }
+        var picked: [(CGFloat, CGFloat, CGFloat)] = []
+        for p in pool where picked.count < 3 {
+            let far = picked.allSatisfy { q in
+                let d = abs(q.0 - p.h)
+                return min(d, 1 - d) > 0.07 || abs(q.2 - p.b) > 0.3
+            }
+            if far { picked.append((p.h, p.s, p.b)) }
+        }
+        if picked.isEmpty { return [fallback, darker(fallback), fallback] }
+        while picked.count < 3 { let f = picked[0]; picked.append((f.0, f.1 * 0.8, f.2 * 0.7)) }
+        let colors = picked.map { NSColor(hue: $0.0, saturation: min(1, max(0.35, $0.1 * 1.15)),
+                                          brightness: min(0.9, max(0.5, $0.2)), alpha: 1) }
+        if cache.count > 40 { cache.removeAll() }
+        cache[ObjectIdentifier(image)] = colors
+        return colors
+    }
+
+    private static func darker(_ c: NSColor) -> NSColor { c.blended(withFraction: 0.45, of: .black) ?? c }
+}
+
+// MARK: - Vetro di macOS con i colori che si muovono
+
+/// Il materiale vero di macOS: sfoca quello che c'è dietro la finestra.
+struct VisualEffectGlass: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let v = NSVisualEffectView()
+        v.material = .hudWindow
+        v.blendingMode = .behindWindow
+        v.state = .active
+        v.appearance = NSAppearance(named: .darkAqua)
+        return v
+    }
+    func updateNSView(_ v: NSVisualEffectView, context: Context) {}
+}
+
+/// Tre macchie di colore sfumate che girano lentamente. Le muove Core Animation (fuori dall'app),
+/// al massimo a 30 fotogrammi al secondo; da ferme non costano niente.
+struct AuroraView: NSViewRepresentable {
+    var colors: [NSColor]
+    var moving: Bool
+    var fps: Int
+    func makeNSView(context: Context) -> AuroraNSView { AuroraNSView(frame: .zero) }
+    func updateNSView(_ v: AuroraNSView, context: Context) { v.update(colors: colors, moving: moving, fps: fps) }
+}
+
+final class AuroraNSView: NSView {
+    private var blobs: [CAGradientLayer] = []
+    private var colors: [NSColor] = []
+    private var moving = false
+    private var fps = 30
+    private static let base: [CGPoint] = [CGPoint(x: 0.18, y: 0.78), CGPoint(x: 0.86, y: 0.62), CGPoint(x: 0.5, y: 0.12)]
+    private static let periods: [Double] = [13, 17, 21]
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        layer?.masksToBounds = true
+        for _ in 0..<3 {
+            let g = CAGradientLayer()
+            g.type = .radial
+            g.startPoint = CGPoint(x: 0.5, y: 0.5)
+            g.endPoint = CGPoint(x: 1, y: 1)
+            layer?.addSublayer(g)
+            blobs.append(g)
+        }
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) not used") }
+
+    func update(colors new: [NSColor], moving m: Bool, fps f: Int) {
+        let changed = new != colors
+        colors = new
+        if changed {
+            CATransaction.begin()
+            CATransaction.setAnimationDuration(1.2)
+            for (i, b) in blobs.enumerated() {
+                let c = new.isEmpty ? NSColor.gray : new[i % new.count]
+                b.colors = [c.withAlphaComponent(0.95).cgColor, c.withAlphaComponent(0.45).cgColor, c.withAlphaComponent(0).cgColor]
+                b.locations = [0, 0.45, 1]
+            }
+            CATransaction.commit()
+        }
+        if m != moving || f != fps { moving = m; fps = f; restart() }
+    }
+
+    override func layout() {
+        super.layout()
+        let d = max(bounds.width, bounds.height) * 1.05
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (i, b) in blobs.enumerated() {
+            b.bounds = CGRect(x: 0, y: 0, width: d, height: d)
+            let p = Self.base[i]
+            b.position = CGPoint(x: bounds.width * p.x, y: bounds.height * p.y)
+        }
+        CATransaction.commit()
+        restart()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        restart()
+    }
+
+    private func restart() {
+        for (i, b) in blobs.enumerated() {
+            b.removeAnimation(forKey: "giro")
+            guard moving, window != nil, bounds.width > 0 else { continue }
+            let c = b.position
+            let rx = bounds.width * 0.2, ry = bounds.height * 0.22
+            let path = CGPath(ellipseIn: CGRect(x: c.x - rx, y: c.y - ry, width: rx * 2, height: ry * 2), transform: nil)
+            let a = CAKeyframeAnimation(keyPath: "position")
+            a.path = path
+            a.duration = Self.periods[i]
+            a.repeatCount = .infinity
+            a.calculationMode = .paced
+            a.beginTime = CACurrentMediaTime() - Double(i) * 3
+            let top = Float(min(30, max(10, fps)))
+            a.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: top, preferred: min(20, top))
+            b.add(a, forKey: "giro")
+        }
+    }
+}
+
+/// Sfondo Plus delle schede: vetro + colori della canzone + un velo scuro in basso per leggere bene.
+struct PlusGlassBackground: View {
+    var colors: [NSColor]
+    var moving: Bool
+    var vetro: Bool
+    var fps: Int
+
+    var body: some View {
+        ZStack {
+            if GraficaPrefs.foto {
+                // Foto di controllo: la stessa resa, disegnata in SwiftUI.
+                Color(white: 0.08).opacity(0.55)
+                ZStack {
+                    ForEach(0..<3, id: \.self) { i in
+                        Circle().fill(Color(nsColor: colors[i % max(1, colors.count)]))
+                            .frame(width: 260, height: 260)
+                            .position(x: [80, 400, 230][i], y: [60, 110, 250][i])
+                    }
+                }
+                .blur(radius: 60)
+                .opacity(0.8)
+            } else {
+                if vetro { VisualEffectGlass() } else { Color(white: 0.1).opacity(0.85) }
+                AuroraView(colors: colors, moving: moving, fps: fps).opacity(0.78)
+            }
+            LinearGradient(colors: [.black.opacity(0.0), .black.opacity(0.38)], startPoint: .top, endPoint: .bottom)
+        }
+    }
+}
+
+/// Bordo di vetro: luce dall'alto che sfuma, come i pannelli di macOS.
+struct GlassRim: View {
+    var radius: CGFloat
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .strokeBorder(LinearGradient(colors: [.white.opacity(0.5), .white.opacity(0.08), .white.opacity(0.18)],
+                                             startPoint: .top, endPoint: .bottom), lineWidth: 1)
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(LinearGradient(colors: [.white.opacity(0.09), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.35)))
+                .blendMode(.plusLighter)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+// MARK: - Titolo che scorre (Core Animation)
+
+/// Se il titolo non ci sta: aspetta 2 s, scorre a 30 pt/s per tre giri e si ferma, con i bordi sfumati.
 struct MarqueeText: NSViewRepresentable {
     var text: String
     var size: CGFloat = 16
@@ -336,8 +550,7 @@ final class MarqueeNSView: NSView {
     private let strip = CALayer()
     private let first = CATextLayer()
     private let second = CATextLayer()
-    private let fadeL = CAGradientLayer()
-    private let fadeR = CAGradientLayer()
+    private let fade = CAGradientLayer()
     private var built = ""
     private(set) var textWidth: CGFloat = 0
     private static let gap: CGFloat = 28
@@ -349,13 +562,9 @@ final class MarqueeNSView: NSView {
         strip.addSublayer(first)
         strip.addSublayer(second)
         layer?.addSublayer(strip)
-        for (g, leftSide) in [(fadeL, true), (fadeR, false)] {
-            g.colors = [NSColor.black.cgColor, NSColor.black.withAlphaComponent(0).cgColor]
-            g.startPoint = CGPoint(x: leftSide ? 0 : 1, y: 0.5)
-            g.endPoint = CGPoint(x: leftSide ? 1 : 0, y: 0.5)
-            g.zPosition = 1
-            layer?.addSublayer(g)
-        }
+        fade.startPoint = CGPoint(x: 0, y: 0.5)
+        fade.endPoint = CGPoint(x: 1, y: 0.5)
+        fade.colors = [NSColor.clear.cgColor, NSColor.black.cgColor, NSColor.black.cgColor, NSColor.clear.cgColor]
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) not used") }
@@ -385,31 +594,32 @@ final class MarqueeNSView: NSView {
         let key = "\(text)|\(bounds.width)|\(bounds.height)|\(fps)|\(window != nil)"
         guard key != built else { return }
         built = key
-        let scale = window?.backingScaleFactor ?? 2
-        let h = bounds.height
         let overflow = textWidth > bounds.width + 1
+        let h = bounds.height
+        let w = overflow ? textWidth : bounds.width
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         strip.removeAnimation(forKey: "marquee")
-        fadeL.removeAnimation(forKey: "show")
         for t in [first, second] {
             t.string = text
             t.font = font
             t.fontSize = font.pointSize
             t.foregroundColor = NSColor.white.cgColor
-            t.contentsScale = scale
-            t.truncationMode = .end
+            t.contentsScale = window?.backingScaleFactor ?? 2
         }
-        let w = overflow ? textWidth : bounds.width
         first.frame = CGRect(x: 0, y: 0, width: w, height: h)
         second.frame = CGRect(x: w + Self.gap, y: 0, width: w, height: h)
         second.isHidden = !overflow
         strip.frame = CGRect(x: 0, y: 0, width: w * 2 + Self.gap, height: h)
-        fadeL.frame = CGRect(x: 0, y: 0, width: 14, height: h)
-        fadeR.frame = CGRect(x: bounds.width - 18, y: 0, width: 18, height: h)
-        fadeL.opacity = 0
-        fadeR.isHidden = !overflow
+        if overflow {
+            fade.frame = bounds
+            let edge = Double(12 / max(bounds.width, 1))
+            fade.locations = [0, NSNumber(value: edge * 0.3), NSNumber(value: 1 - edge), 1]
+            layer?.mask = fade
+        } else {
+            layer?.mask = nil
+        }
         CATransaction.commit()
 
         guard overflow, window != nil else { return }
@@ -423,13 +633,6 @@ final class MarqueeNSView: NSView {
         let f = Float(max(10, fps))
         giro.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: max(30, f), preferred: f)
         strip.add(giro, forKey: "marquee")
-        // Il bordo sinistro sfuma solo mentre il testo scorre (da fermo la prima lettera resta piena).
-        let show = CABasicAnimation(keyPath: "opacity")
-        show.fromValue = 1
-        show.toValue = 1
-        show.beginTime = giro.beginTime
-        show.duration = giro.duration * 3
-        fadeL.add(show, forKey: "show")
     }
 }
 
@@ -437,33 +640,33 @@ final class MarqueeNSView: NSView {
 
 struct ProgressLayerBar: NSViewRepresentable {
     var fraction: Double
-    /// Secondi che mancano alla fine del brano.
     var remaining: Double
     var playing: Bool
     var color: NSColor
+    var track: NSColor = NSColor.white.withAlphaComponent(0.14)
     var thickness: CGFloat
     var fps: Int
 
     func makeNSView(context: Context) -> ProgressLayerView { ProgressLayerView(frame: .zero) }
     func updateNSView(_ v: ProgressLayerView, context: Context) {
-        v.update(fraction: fraction, remaining: remaining, playing: playing, color: color, thickness: thickness, fps: fps)
+        v.update(fraction: fraction, remaining: remaining, playing: playing, color: color, track: track,
+                 thickness: thickness, fps: fps)
     }
 }
 
 final class ProgressLayerView: NSView {
-    private let track = CAShapeLayer()
+    private let trackLayer = CAShapeLayer()
     private let fill = CAShapeLayer()
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         wantsLayer = true
-        for l in [track, fill] {
+        for l in [trackLayer, fill] {
             l.fillColor = nil
             l.lineCap = .round
             l.lineWidth = 5
             layer?.addSublayer(l)
         }
-        track.strokeColor = NSColor.white.withAlphaComponent(0.14).cgColor
         fill.strokeEnd = 0
     }
 
@@ -471,31 +674,31 @@ final class ProgressLayerView: NSView {
 
     override func layout() {
         super.layout()
-        let inset = max(track.lineWidth, 8) / 2
+        let inset: CGFloat = 5
         let p = CGMutablePath()
         p.move(to: CGPoint(x: inset, y: bounds.midY))
         p.addLine(to: CGPoint(x: max(inset, bounds.width - inset), y: bounds.midY))
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        track.frame = bounds
+        trackLayer.frame = bounds
         fill.frame = bounds
-        track.path = p
+        trackLayer.path = p
         fill.path = p
         CATransaction.commit()
     }
 
-    /// Chiamata una volta al secondo al massimo (e su play, pausa, seek, cambio brano): riparte dal punto giusto.
-    func update(fraction: Double, remaining: Double, playing: Bool, color: NSColor, thickness: CGFloat, fps: Int) {
+    func update(fraction: Double, remaining: Double, playing: Bool, color: NSColor, track: NSColor,
+                thickness: CGFloat, fps: Int) {
         let p = max(0, min(1, fraction))
         fill.removeAnimation(forKey: "progress")
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         fill.strokeColor = color.cgColor
+        trackLayer.strokeColor = track.cgColor
         fill.strokeEnd = p
         CATransaction.commit()
-        // Lo spessore cambia con l'animazione implicita del livello (hover: 5 → 8).
-        if track.lineWidth != thickness {
-            track.lineWidth = thickness
+        if trackLayer.lineWidth != thickness { // si ingrossa con l'animazione implicita del livello
+            trackLayer.lineWidth = thickness
             fill.lineWidth = thickness
         }
         guard playing, remaining > 0.05, p < 1 else { return }
@@ -510,145 +713,343 @@ final class ProgressLayerView: NSView {
     }
 }
 
-/// Equalizzatore disegnato in SwiftUI: lo usano le anteprime (Impostazioni e foto) con una fase esplicita.
+/// Equalizzatore disegnato in SwiftUI: solo per le foto di controllo.
 struct EqualizerBars: View {
     var phase: Double
     var color: Color
-    var bars = 5
+    var bars = 4
     var body: some View {
         HStack(alignment: .bottom, spacing: 2.4) {
             ForEach(0..<bars, id: \.self) { i in
-                let speeds = [2.9, 3.7, 2.3, 4.1, 3.2, 2.6]
-                let v = 0.25 + 0.75 * abs(sin(phase * speeds[i % speeds.count] + Double(i) * 1.3))
-                Capsule().fill(color).frame(width: 3)
-                    .scaleEffect(x: 1, y: v, anchor: .bottom)
+                let v = 0.3 + 0.7 * abs(sin(phase * [2.9, 3.7, 2.3, 4.1][i % 4] + Double(i) * 1.3))
+                Capsule().fill(color).frame(width: 3).scaleEffect(x: 1, y: v, anchor: .bottom)
             }
         }
     }
 }
 
-/// Un pulsante che si solleva quando ci passi sopra (solo con gli effetti attivi).
-struct HoverLift: ViewModifier {
-    var on: Bool
-    private let hoverState = State<Bool>(initialValue: false)
-    private var hover: Bool { get { hoverState.wrappedValue } nonmutating set { hoverState.wrappedValue = newValue } }
-    func body(content: Content) -> some View {
-        content
-            .scaleEffect(on && hover ? 1.06 : 1)
-            .brightness(on && hover ? 0.06 : 0)
-            .animation(Theme.snappy, value: hover)
-            .onHover { if on { hover = $0 } }
+// MARK: - Schermata di blocco Plus: la musica
+
+/// Scambio: Essenziale mostra la scheda di sempre (LockScreenCard, intatta), Plus questa.
+struct LockCardSwitch: View {
+    @ObservedObject var g = Grafica.shared
+    @ObservedObject var controller: LockScreenController
+    @ObservedObject var spotify: SpotifyManager
+    @ObservedObject var schedule: ScheduleModel
+
+    var body: some View {
+        if g.plus {
+            LockScreenCardPlus(controller: controller, spotify: spotify)
+        } else {
+            LockScreenCard(controller: controller, spotify: spotify, schedule: schedule)
+        }
     }
 }
 
-// MARK: - Anteprima del notch (Impostazioni e foto)
+struct LockScreenCardPlus: View {
+    @ObservedObject var controller: LockScreenController
+    @ObservedObject var spotify: SpotifyManager
+    @ObservedObject var g = Grafica.shared
+    private let hoverState = State<Bool>(initialValue: false)
+    private var hover: Bool { get { hoverState.wrappedValue } nonmutating set { hoverState.wrappedValue = newValue } }
 
-/// Un notch aperto finto, con una canzone di esempio: mostra com'è ogni livello di grafica.
-/// `phase` muove equalizzatore e barra; `aperto` sono i secondi da quando il notch ha iniziato ad aprirsi
-/// (nil = aperto da un pezzo). Il notch resta nero pieno, come la fotocamera.
-struct GraficaPreview: View {
-    var opzioni: GraficaOpzioni
-    var phase: Double = 0
-    var aperto: Double? = nil
-    var accent = Color(hex: "#FF5E7A")
-    var cover: [Color] = [Color(hex: "#FF8A5B"), Color(hex: "#C2185B"), Color(hex: "#3A1C71")]
-
-    private let full = CGSize(width: 360, height: 150)
-    private let closed = CGSize(width: 120, height: 22)
-
-    private var apertura: Double { aperto.map { opzioni.animazioni.curva($0) } ?? 1 }
-
-    /// Quanto è visibile l'elemento i (0…1): tutti insieme o uno dopo l'altro.
-    private func comparsa(_ i: Int) -> Double {
-        guard let t = aperto else { return 1 }
-        if opzioni.animazioni == .ridotte { return min(1, max(0, (t - 0.05) / 0.12)) }
-        if opzioni.entrataScaglionata {
-            let start = 0.10 + min(Double(i) * 0.035, 0.25)
-            return max(0, min(1.03, GraficaAnimazioni.molla(t - start, response: 0.4, damping: 0.82)))
-        }
-        return max(0, min(1.06, opzioni.animazioni.curva(t - 0.12)))
-    }
+    private var live: Bool { controller.locked && controller.displayAwake }
 
     var body: some View {
-        let p = apertura
-        let w = closed.width + (full.width - closed.width) * p
-        let h = closed.height + (full.height - closed.height) * p
-        let shape = NotchShape(neckWidth: closed.width, neckHeight: closed.height,
-                               topRadius: 8 + 6 * min(1, p), bottomRadius: 10 + 14 * min(1, p))
-        ZStack(alignment: .top) {
-            shape.fill(Color.black)
-            content
+        let o = g.opzioni
+        let colors = ArtworkColors.of(spotify.artwork, fallback: NSColor(spotify.accent))
+        ZStack {
+            PlusGlassBackground(colors: colors, moving: o.coloriInMovimento && spotify.isPlaying && live,
+                                vetro: o.vetro, fps: o.fps)
+            if let t = spotify.track { content(t, o) }
         }
-        .frame(width: max(closed.width, w), height: max(closed.height, h))
-        .clipShape(shape)
-        .frame(width: full.width + 20, height: full.height + 10, alignment: .top)
+        .frame(width: LockScreenController.size.width, height: LockScreenController.size.height)
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .overlay(GlassRim(radius: 28))
         .environment(\.colorScheme, .dark)
+        .foregroundStyle(.white)
     }
 
-    private func reveal<V: View>(_ i: Int, _ v: V) -> some View {
-        let c = comparsa(i)
-        let k = 1 - min(1, c)
-        return v.opacity(min(1, c))
-            .offset(y: k * 8)
-            .scaleEffect(opzioni.entrataScaglionata ? 1 - 0.04 * k : 1, anchor: .top)
-            .blur(radius: opzioni.sfocature ? k * 6 : 0)
-    }
-
-    private var coverArt: some View {
-        LinearGradient(colors: cover, startPoint: .topLeading, endPoint: .bottomTrailing)
-            .overlay(Image(systemName: "waveform").font(.system(size: 26, weight: .bold)).foregroundStyle(.white.opacity(0.85)))
-    }
-
-    private var content: some View {
-        // Barra: Essenziale salta di secondo in secondo, Plus scorre.
-        let pos = opzioni.barraFluida ? 0.30 + phase * 0.05 : 0.30 + floor(phase) * 0.05
-        return VStack(spacing: 8) {
-            Color.clear.frame(height: closed.height)
-            reveal(0, HStack(spacing: 4) {
-                ForEach(["music.note", "graduationcap.fill", "checklist", "chart.bar.fill"], id: \.self) { s in
-                    Image(systemName: s).font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(s == "music.note" ? Color.white : Color.white.opacity(0.45))
-                        .frame(width: 22, height: 16)
-                        .background { if s == "music.note" { Capsule().fill(Color.white.opacity(0.14)) } }
+    private func content(_ t: TrackInfo, _ o: GraficaOpzioni) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 16) {
+                ZStack {
+                    ArtworkThumb(image: spotify.artwork, size: 92, radius: 16)
+                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 1))
+                        .id(o.cambioBrano ? t.id : "")
+                        .transition(o.cambioBrano ? AnyTransition(BlurScale(blur: o.sfocature ? 10 : 0)) : .identity)
                 }
-                Spacer()
-            })
-            HStack(spacing: 12) {
-                // Come nell'app vera (in tutti i livelli): la copertina ha il suo alone sfocato.
-                reveal(1, ZStack {
-                    coverArt.frame(width: 56, height: 56).blur(radius: 12).opacity(0.55)
-                    coverArt.frame(width: 62, height: 62)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                })
+                .frame(width: 92, height: 92)
+                .shadow(color: .black.opacity(0.4), radius: 14, y: 8)
+                .scaleEffect(spotify.isPlaying ? 1 : 0.9)
+                .animation(o.animazioni.molla(.evento), value: spotify.isPlaying)
+
                 VStack(alignment: .leading, spacing: 3) {
-                    reveal(2, HStack(spacing: 6) {
-                        Text(L("Canzone di prova")).font(.system(size: 12, weight: .semibold))
-                        if opzioni.equalizzatore {
-                            EqualizerBars(phase: phase, color: accent, bars: 4).frame(width: 16, height: 10)
-                        }
-                    })
-                    reveal(2, Text("Septem").font(.system(size: 10)).foregroundStyle(.white.opacity(0.55)))
-                    reveal(3, GeometryReader { g in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(Color.white.opacity(0.14))
-                            Capsule().fill(accent).frame(width: g.size.width * min(1, pos))
-                        }
+                    HStack(spacing: 6) {
+                        equalizer
+                        Text(spotify.sourceName.uppercased()).font(.system(size: 10, weight: .semibold)).tracking(1.1)
+                            .foregroundStyle(.white.opacity(0.7)).lineLimit(1)
                     }
-                    .frame(height: 4)
-                    .padding(.top, 4))
-                    reveal(4, HStack(spacing: 12) {
-                        Image(systemName: "backward.fill")
-                        Image(systemName: "pause.fill").font(.system(size: 15, weight: .semibold))
-                        Image(systemName: "forward.fill")
+                    ZStack(alignment: .leading) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            title(t.name, o)
+                            Text(t.artist).font(.system(size: 14, weight: .medium)).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
+                        }
+                        .id(o.cambioBrano ? t.id : "")
+                        .transition(o.cambioBrano ? AnyTransition(BlurScale(scale: 0.98, blur: o.sfocature ? 6 : 0)) : .identity)
                     }
-                    .font(.system(size: 10, weight: .semibold))
-                    .padding(.top, 3))
                 }
                 Spacer(minLength: 0)
             }
+            .stagger(0, o.entrataScaglionata)
+            Spacer(minLength: 10)
+            progress(o).stagger(1, o.entrataScaglionata)
+            Spacer(minLength: 6)
+            HStack(spacing: 40) {
+                control("backward.fill", 20) { spotify.previous() }
+                control(spotify.isPlaying ? "pause.fill" : "play.fill", 30) { spotify.playPause() }
+                    .contentTransition(.symbolEffect(.replace))
+                control("forward.fill", 20) { spotify.next() }
+            }
+            .stagger(2, o.entrataScaglionata)
         }
-        .padding(.horizontal, 18)
-        .foregroundStyle(.white)
+        .padding(.horizontal, 22).padding(.top, 20).padding(.bottom, 12)
+        .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+        .animation(o.cambioBrano ? .smooth(duration: 0.4) : nil, value: t.id)
+    }
+
+    @ViewBuilder private func title(_ s: String, _ o: GraficaOpzioni) -> some View {
+        if o.titoliScorrevoli && !GraficaPrefs.foto {
+            MarqueeText(text: s, size: 19, weight: .bold, fps: o.fps)
+        } else {
+            Text(s).font(.system(size: 19, weight: .bold)).lineLimit(1)
+        }
+    }
+
+    @ViewBuilder private var equalizer: some View {
+        if GraficaPrefs.foto {
+            EqualizerBars(phase: 0.6, color: .white).frame(width: 14, height: 10)
+        } else {
+            VisualizerView(playing: spotify.isPlaying, color: .white, animated: Prefs.bool(Prefs.visualizer))
+                .frame(width: 14, height: 10)
+        }
+    }
+
+    @ViewBuilder private func progress(_ o: GraficaOpzioni) -> some View {
+        if spotify.isPlaying && live {
+            TimelineView(.periodic(from: .now, by: 1)) { ctx in bar(spotify.currentPosition(at: ctx.date), o) }
+        } else {
+            bar(spotify.currentPosition(at: Date()), o)
+        }
+    }
+
+    private func bar(_ pos: Double, _ o: GraficaOpzioni) -> some View {
+        let dur = max(spotify.track?.duration ?? 1, 1)
+        let frac = min(1, pos / dur)
+        return VStack(spacing: 5) {
+            Group {
+                if o.barraFluida && !GraficaPrefs.foto {
+                    ProgressLayerBar(fraction: frac, remaining: dur - pos, playing: spotify.isPlaying && live,
+                                     color: .white, track: NSColor.white.withAlphaComponent(0.25),
+                                     thickness: hover ? 9 : 6, fps: o.fps)
+                } else {
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.white.opacity(0.25))
+                            Capsule().fill(Color.white).frame(width: max(6, geo.size.width * frac))
+                        }
+                    }
+                    .frame(height: hover ? 9 : 6)
+                    .frame(maxHeight: .infinity)
+                }
+            }
+            .frame(height: 12)
+            .contentShape(Rectangle())
+            .onHover { h in withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { hover = h } }
+            HStack {
+                Text(Fmt.clock(pos))
+                Spacer()
+                Text("-" + Fmt.clock(dur - pos))
+            }
+            .font(.system(size: 10, weight: .semibold, design: .rounded))
+            .monospacedDigit()
+            .foregroundStyle(.white.opacity(0.6))
+        }
+    }
+
+    private func control(_ symbol: String, _ size: CGFloat, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: size, weight: .semibold))
+                .frame(width: size + 14, height: size + 14)
+        }
+        .buttonStyle(PlusPressStyle())
+    }
+}
+
+// MARK: - Schermata di blocco Plus: le scadenze
+
+#if MANAGEBAC
+/// Scambio: Essenziale mostra la scheda di sempre; Plus la stessa scheda appoggiata sul vetro,
+/// con i colori delle materie delle scadenze.
+struct LockTaskSwitch: View {
+    @ObservedObject var g = Grafica.shared
+    @ObservedObject var model: LockTaskModel
+    @ObservedObject var store = ManageBacStore.shared
+    @ObservedObject var schedule: ScheduleModel
+
+    var body: some View {
+        if g.plus {
+            let o = g.opzioni
+            ZStack {
+                PlusGlassBackground(colors: colors, moving: o.coloriInMovimento, vetro: o.vetro, fps: o.fps)
+                LockTaskCard(model: model, schedule: schedule)
+            }
+            .frame(width: LockTaskCard.size.width, height: LockTaskCard.size.height)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(GlassRim(radius: 22))
+            .animation(.easeInOut(duration: 0.6), value: model.index)
+        } else {
+            LockTaskCard(model: model, schedule: schedule)
+        }
+    }
+
+    private var colors: [NSColor] {
+        let all = store.upcoming(from: schedule.now)
+        let list = model.importantOnly ? all.filter(store.isImportant) : all
+        let subs = schedule.timetable.subjects
+        let items = list.isEmpty ? [] : [list[min(model.index, list.count - 1)]] + Array(list.prefix(3))
+        let cs = items.compactMap { d in SubjectMatcher.match(d, in: subs).map { NSColor(Color(hex: $0.colorHex)) } }
+        return cs.isEmpty ? [NSColor(white: 0.5, alpha: 1)] : cs
+    }
+}
+#endif
+
+// MARK: - Notch Plus: la scheda Musica (il notch resta nero: cambiano solo i movimenti)
+
+struct MusicTabPlus: View {
+    @ObservedObject var c: NotchController
+    @ObservedObject var spotify: SpotifyManager
+    @ObservedObject var g = Grafica.shared
+
+    var body: some View {
+        if let t = spotify.track {
+            let o = g.opzioni
+            HStack(spacing: 18) {
+                ZStack {
+                    BigArtwork(image: spotify.artwork, accent: spotify.accent, playing: spotify.isPlaying)
+                        .id(o.cambioBrano ? t.id : "")
+                        .transition(o.cambioBrano ? AnyTransition(BlurScale(blur: o.sfocature ? 10 : 0)) : .identity)
+                }
+                .frame(width: 118, height: 118)
+                .stagger(0, o.entrataScaglionata)
+                VStack(alignment: .leading, spacing: 0) {
+                    ZStack(alignment: .leading) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            HStack(spacing: 8) {
+                                if o.titoliScorrevoli {
+                                    MarqueeText(text: t.name, fps: o.fps)
+                                } else {
+                                    Text(t.name).font(.system(size: 16, weight: .semibold)).lineLimit(1)
+                                }
+                                if o.equalizzatore {
+                                    VisualizerView(playing: spotify.isPlaying, color: NSColor(spotify.accent), animated: true)
+                                        .frame(width: 20, height: 13)
+                                }
+                            }
+                            HStack(spacing: 5) {
+                                if spotify.mediaActive, let icon = spotify.sourceIcon {
+                                    Image(nsImage: icon).resizable().frame(width: 13, height: 13).help(spotify.sourceName)
+                                }
+                                Text(t.artist.isEmpty ? spotify.sourceName : t.artist)
+                                    .font(.system(size: 13)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                            }
+                            .padding(.top, 2)
+                        }
+                        .id(o.cambioBrano ? t.id : "")
+                        .transition(o.cambioBrano ? AnyTransition(BlurScale(scale: 0.98, blur: o.sfocature ? 6 : 0)) : .identity)
+                    }
+                    .stagger(1, o.entrataScaglionata)
+                    Spacer(minLength: 6)
+                    ProgressRowPlus(spotify: spotify, fluida: o.barraFluida, fps: o.fps)
+                        .stagger(2, o.entrataScaglionata)
+                    Spacer(minLength: 6)
+                    HStack(spacing: 14) {
+                        control("backward.fill", size: 15) { spotify.previous() }
+                        control(spotify.isPlaying ? "pause.fill" : "play.fill", size: 24) { spotify.playPause() }
+                            .contentTransition(.symbolEffect(.replace))
+                        control("forward.fill", size: 15) { spotify.next() }
+                        Spacer()
+                        control("chart.bar.xaxis", size: 12) { c.openStats() }
+                        control("arrow.up.right", size: 12) { spotify.openSpotify() }
+                    }
+                    .stagger(3, o.entrataScaglionata)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .animation(o.cambioBrano ? .smooth(duration: 0.35) : nil, value: t.id)
+        } else {
+            MusicTab(c: c, spotify: spotify)
+        }
+    }
+
+    private func control(_ symbol: String, size: CGFloat, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: size, weight: .semibold)).foregroundStyle(.white)
+                .frame(width: size + 8, height: size + 8)
+        }
+        .buttonStyle(PlusPressStyle())
+    }
+}
+
+struct ProgressRowPlus: View {
+    @ObservedObject var spotify: SpotifyManager
+    var fluida: Bool
+    var fps: Int
+    private let hoverState = State<Bool>(initialValue: false)
+    private var hover: Bool { get { hoverState.wrappedValue } nonmutating set { hoverState.wrappedValue = newValue } }
+
+    var body: some View {
+        if spotify.isPlaying {
+            TimelineView(.periodic(from: .now, by: 1)) { ctx in bar(spotify.currentPosition(at: ctx.date)) }
+        } else {
+            bar(spotify.currentPosition(at: Date()))
+        }
+    }
+
+    private func bar(_ pos: Double) -> some View {
+        let dur = max(spotify.track?.duration ?? 1, 1)
+        let frac = min(1, max(0, pos / dur))
+        return VStack(spacing: 4) {
+            GeometryReader { geo in
+                Group {
+                    if fluida {
+                        ProgressLayerBar(fraction: frac, remaining: dur - pos, playing: spotify.isPlaying,
+                                         color: NSColor(spotify.accent), thickness: hover ? 8 : 5, fps: fps)
+                    } else {
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.white.opacity(0.14))
+                            Capsule().fill(spotify.accent).frame(width: max(5, geo.size.width * frac))
+                        }
+                        .frame(height: hover ? 8 : 5)
+                        .frame(maxHeight: .infinity)
+                    }
+                }
+                .contentShape(Rectangle())
+                .onHover { h in withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { hover = h } }
+                .gesture(DragGesture(minimumDistance: 0).onEnded { v in
+                    spotify.seek(to: Double(max(0, min(1, v.location.x / geo.size.width))) * dur)
+                })
+            }
+            .frame(height: 10)
+            HStack {
+                Text(Fmt.clock(pos))
+                Spacer()
+                Text("-" + Fmt.clock(dur - pos))
+            }
+            .font(.system(size: 10, weight: .medium, design: .rounded))
+            .monospacedDigit()
+            .foregroundStyle(.white.opacity(0.45))
+        }
     }
 }
 
@@ -657,53 +1058,49 @@ struct GraficaPreview: View {
 struct GraficaSettings: View {
     @ObservedObject var g = Grafica.shared
     private let advancedState = State<Bool>(initialValue: false)
-    private var advanced: Bool { get { advancedState.wrappedValue } nonmutating set { advancedState.wrappedValue = newValue } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                card(.essenziale, subtitle: L("Quella di sempre. Pensata per consumare il minimo."))
-                card(.plus, subtitle: L("Molle morbide, entrata a cascata, barra fluida, titoli che scorrono. Un po' più di batteria."))
+                card(.essenziale, symbol: "leaf", subtitle: L("Septem com'è sempre stato. Consuma il minimo."))
+                card(.plus, symbol: "sparkles",
+                     subtitle: L("Vetro di macOS con i colori della canzone che si muovono, movimenti più curati nel notch. Consuma di più."))
             }
-            meter
-            DisclosureGroup(isExpanded: advancedState.projectedValue) {
-                advancedRows.padding(.top, 6)
-            } label: {
-                HStack {
-                    Text(L("Avanzate")).font(.system(size: 13, weight: .semibold))
-                    if g.livello == .personalizzata {
-                        Text(L("Personalizzata")).font(.caption).foregroundStyle(.secondary)
+            if g.plus {
+                meter
+                DisclosureGroup(isExpanded: advancedState.projectedValue) {
+                    advancedRows.padding(.top, 6)
+                } label: {
+                    HStack {
+                        Text(L("Avanzate")).font(.system(size: 13, weight: .semibold))
+                        if g.livello == .personalizzata { Text(L("Personalizzata")).font(.caption).foregroundStyle(.secondary) }
                     }
                 }
             }
         }
     }
 
-    private func card(_ l: GraficaLivello, subtitle: String) -> some View {
-        let selected = g.livello == l
+    private func card(_ l: GraficaLivello, symbol: String, subtitle: String) -> some View {
+        let selected = l == .essenziale ? !g.plus : g.plus
         return Button { g.scegli(l) } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !selected)) { ctx in
-                    GraficaPreview(opzioni: GraficaPrefs.opzioni(for: l), phase: ctx.date.timeIntervalSinceReferenceDate)
-                        .scaleEffect(0.74, anchor: .topLeading)
-                        .frame(width: 380 * 0.74, height: 160 * 0.74, alignment: .topLeading)
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).frame(width: 28)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(l.title).font(.system(size: 14, weight: .semibold))
+                        Spacer()
+                        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                    }
+                    Text(subtitle).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
-                .background(RoundedRectangle(cornerRadius: 10).fill(Color(hex: "#1C1C1E")))
-                HStack {
-                    Text(l.title).font(.system(size: 14, weight: .semibold))
-                    Spacer()
-                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(selected ? Color.accentColor : Color.secondary)
-                }
-                Text(subtitle).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            .padding(10)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.primary.opacity(0.04)))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.04)))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(selected ? Color.accentColor : Color.primary.opacity(0.1), lineWidth: selected ? 2 : 1))
-            .contentShape(RoundedRectangle(cornerRadius: 14))
+            .contentShape(RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)
     }
@@ -714,102 +1111,45 @@ struct GraficaSettings: View {
             Image(systemName: "battery.75percent").foregroundStyle(.secondary)
             HStack(spacing: 3) {
                 ForEach(0..<10, id: \.self) { i in
-                    Capsule().fill(i < max(1, o.consumo) ? meterColor(o.consumo) : Color.primary.opacity(0.12))
-                        .frame(width: 14, height: 6)
+                    Capsule().fill(i < max(1, o.consumo) ? color(o.consumo) : Color.primary.opacity(0.12)).frame(width: 14, height: 6)
                 }
             }
-            Text(L("Batteria: \(o.consumoTesto)")).font(.caption.weight(.semibold))
+            Text(L("Consumo in più: \(o.consumoTesto)")).font(.caption.weight(.semibold))
             Spacer()
             if GraficaPrefs.limitata {
                 Label(L("Ridotta dal Mac"), systemImage: "leaf.fill").font(.caption).foregroundStyle(.green)
                     .help(L("Con Riduci movimento o Risparmio energia attivi, Septem spegne da solo gli effetti più pesanti."))
             }
-            Text(L("Spazio: uguale")).font(.caption).foregroundStyle(.secondary)
-                .help(L("Gli effetti sono già dentro Septem: scegliere Plus non scarica niente."))
         }
     }
 
-    private func meterColor(_ c: Int) -> Color {
-        c <= 2 ? .green : (c <= 5 ? .mint : (c <= 8 ? .orange : .red))
-    }
+    private func color(_ c: Int) -> Color { c <= 2 ? .green : (c <= 5 ? .mint : (c <= 8 ? .orange : .red)) }
 
     @ViewBuilder private var advancedRows: some View {
-        let o = g.opzioni
+        let o = GraficaPrefs.livelloScelto == .personalizzata ? GraficaPrefs.personalizzate : .plus
         VStack(alignment: .leading, spacing: 10) {
-            Picker(L("Animazioni"), selection: Binding(get: { o.animazioni }, set: { v in g.imposta { $0.animazioni = v } })) {
+            toggle(L("Vetro di macOS dietro le schede del blocco"), o.vetro) { $0.vetro = $1 }
+            toggle(L("Colori della canzone in movimento"), o.coloriInMovimento) { $0.coloriInMovimento = $1 }
+            Picker(L("Animazioni del notch"), selection: Binding(get: { o.animazioni }, set: { v in g.imposta { $0.animazioni = v } })) {
                 ForEach(GraficaAnimazioni.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
-            Toggle(L("Entrata a cascata quando si apre il notch"), isOn: Binding(get: { o.entrataScaglionata }, set: { v in g.imposta { $0.entrataScaglionata = v } }))
-            Toggle(L("Barra della canzone fluida"), isOn: Binding(get: { o.barraFluida }, set: { v in g.imposta { $0.barraFluida = v } }))
-            Toggle(L("Titoli lunghi che scorrono"), isOn: Binding(get: { o.titoliScorrevoli }, set: { v in g.imposta { $0.titoliScorrevoli = v } }))
-            Toggle(L("Equalizzatore accanto alla canzone"), isOn: Binding(get: { o.equalizzatore }, set: { v in g.imposta { $0.equalizzatore = v } }))
-            Toggle(L("Cambio canzone animato"), isOn: Binding(get: { o.cambioBrano }, set: { v in g.imposta { $0.cambioBrano = v } }))
-            Toggle(L("Sfocature nelle transizioni"), isOn: Binding(get: { o.sfocature }, set: { v in g.imposta { $0.sfocature = v } }))
-            Toggle(L("Icone animate"), isOn: Binding(get: { o.effettiIcone }, set: { v in g.imposta { $0.effettiIcone = v } }))
+            toggle(L("Entrata a cascata quando si apre il notch"), o.entrataScaglionata) { $0.entrataScaglionata = $1 }
+            toggle(L("Barre delle canzoni fluide"), o.barraFluida) { $0.barraFluida = $1 }
+            toggle(L("Titoli lunghi che scorrono"), o.titoliScorrevoli) { $0.titoliScorrevoli = $1 }
+            toggle(L("Equalizzatore accanto alla canzone"), o.equalizzatore) { $0.equalizzatore = $1 }
+            toggle(L("Cambio canzone animato"), o.cambioBrano) { $0.cambioBrano = $1 }
+            toggle(L("Sfocature nelle transizioni"), o.sfocature) { $0.sfocature = $1 }
             Picker(L("Fotogrammi al secondo"), selection: Binding(get: { o.fps }, set: { v in g.imposta { $0.fps = v } })) {
-                Text("24").tag(24)
                 Text("30").tag(30)
                 Text("60").tag(60)
                 Text("120").tag(120)
             }
             .pickerStyle(.segmented)
-            Text(L("Più fotogrammi = movimento più liscio sugli schermi ProMotion. Barra, titoli ed equalizzatore li muove il sistema, quindi pesano poco."))
-                .font(.caption).foregroundStyle(.secondary)
         }
     }
-}
 
-
-// MARK: - Aspetto "vetro" per le schede Plus (schermata di blocco)
-
-/// Bordo luminoso in alto che sfuma, riflesso leggero e ombra morbida: come i pannelli di macOS.
-/// Con `on == false` non fa niente (Essenziale resta identico).
-struct PlusGlass: ViewModifier {
-    var on: Bool
-    var radius: CGFloat
-    func body(content: Content) -> some View {
-        if on {
-            content
-                .overlay(
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .fill(LinearGradient(colors: [.white.opacity(0.10), .clear], startPoint: .top, endPoint: .center))
-                        .blendMode(.plusLighter)
-                        .allowsHitTesting(false))
-                .overlay(
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .strokeBorder(LinearGradient(colors: [.white.opacity(0.42), .white.opacity(0.06), .white.opacity(0.14)],
-                                                     startPoint: .top, endPoint: .bottom), lineWidth: 1)
-                        .allowsHitTesting(false))
-        } else {
-            content
-        }
-    }
-}
-
-/// Pulsante rotondo "di vetro" (Plus). `pieno` = il tasto principale, a colori invertiti.
-struct GlassButtonStyle: ButtonStyle {
-    var pieno = false
-    func makeBody(configuration: Configuration) -> some View {
-        Corpo(configuration: configuration, pieno: pieno)
-    }
-
-    private struct Corpo: View {
-        let configuration: ButtonStyleConfiguration
-        let pieno: Bool
-        private let hoverState = State<Bool>(initialValue: false)
-        private var hover: Bool { get { hoverState.wrappedValue } nonmutating set { hoverState.wrappedValue = newValue } }
-        var body: some View {
-            configuration.label
-                .foregroundStyle(pieno ? Palette.paper : Palette.ink)
-                .background(
-                    Circle().fill(pieno ? Palette.ink : Palette.ink.opacity(hover ? 0.2 : 0.11))
-                        .overlay(Circle().strokeBorder(Palette.ink.opacity(pieno ? 0 : 0.16), lineWidth: 1)))
-                .scaleEffect(configuration.isPressed ? 0.92 : (hover ? 1.05 : 1))
-                .animation(Theme.snappy, value: configuration.isPressed)
-                .animation(Theme.snappy, value: hover)
-                .onHover { hover = $0 }
-                .contentShape(Circle())
-        }
+    private func toggle(_ title: String, _ value: Bool, _ set: @escaping (inout GraficaOpzioni, Bool) -> Void) -> some View {
+        Toggle(title, isOn: Binding(get: { value }, set: { v in g.imposta { set(&$0, v) } }))
     }
 }
