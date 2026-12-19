@@ -148,7 +148,7 @@ enum GraficaPrefs {
     }
 
     /// Solo per le foto di controllo (CI): le viste AppKit non si possono fotografare.
-    nonisolated(unsafe) static var foto = false
+    static var foto = false
 
     /// Vero se il Mac sta limitando gli effetti (per dirlo nelle Impostazioni).
     static var limitata: Bool {
