@@ -91,12 +91,6 @@ struct NotchRootView: View {
                                topRadius: c.topRadius, bottomRadius: c.bottomRadius)
         return ZStack(alignment: .top) {
             shape.fill(Color.black) // pure black, like the real notch
-            if c.mode == .expanded && c.tab == .music && g.opzioni.sfondoCopertina && spotify.track != nil {
-                ArtworkBackdrop(image: spotify.artwork).transition(.opacity)
-            }
-            if c.mode == .expanded && g.opzioni.bagliore {
-                NotchGlow(color: glowColor).transition(.opacity)
-            }
             content
                 .padding(.horizontal, c.topRadius)
         }
@@ -383,11 +377,15 @@ struct ExpandedView: View {
     @ObservedObject var battery: BatteryMonitor
     @ObservedObject var g = Grafica.shared
     @Namespace private var tabNS
+    /// Verso dove scorre la scheda nuova (Plus): a destra se è dopo quella di prima, a sinistra se è prima.
+    private let forwardState = State<Bool>(initialValue: true)
+    private var forward: Bool { get { forwardState.wrappedValue } nonmutating set { forwardState.wrappedValue = newValue } }
 
     var body: some View {
         VStack(spacing: 0) {
             Color.clear.frame(height: c.geo.notchHeight) // camera neck: the menu-bar row stays untouched
             header
+                .stagger(0, g.opzioni.entrataScaglionata)
                 .padding(.top, 8)
                 .fixedSize(horizontal: false, vertical: true)
                 .layoutPriority(1) // le schede restano sempre visibili
@@ -429,8 +427,10 @@ struct ExpandedView: View {
         switch g.opzioni.animazioni {
         case .ridotte: .opacity
         case .essenziali: .asymmetric(insertion: .opacity.combined(with: .offset(y: 6)), removal: .opacity)
-        case .fluide: .asymmetric(insertion: AnyTransition(.blurReplace).combined(with: .offset(y: 8)).combined(with: .scale(scale: 0.98, anchor: .top)),
-                                 removal: AnyTransition.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
+        // Come le pagine di macOS: la scheda nuova entra dal lato giusto mettendosi a fuoco, la vecchia esce dall'altro.
+        case .fluide: .asymmetric(
+            insertion: AnyTransition(.blurReplace).combined(with: .offset(x: forward ? 26 : -26)),
+            removal: AnyTransition(.blurReplace).combined(with: .offset(x: forward ? -26 : 26)))
         }
     }
 
@@ -438,6 +438,8 @@ struct ExpandedView: View {
         HStack(spacing: 4) {
             ForEach(c.visibleTabs) { t in
                 Button {
+                    let tabs = c.visibleTabs
+                    forward = (tabs.firstIndex(of: t) ?? 0) >= (tabs.firstIndex(of: c.tab) ?? 0)
                     withAnimation(Theme.snappy) { c.tab = t }
                 } label: {
                     Group {

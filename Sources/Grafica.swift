@@ -4,8 +4,9 @@ import SwiftUI
 // MARK: - Livelli di grafica
 //
 // Essenziale: quello di sempre, pensato per consumare pochissimo.
-// Plus: molle più morbide, bagliore colorato, copertina sfocata dietro la musica, equalizzatore grande,
-//       icone che reagiscono, tutto in stile macOS. Consuma un po' di più.
+// Plus: molle più morbide, elementi che entrano a cascata, barra della canzone fluida, titoli che scorrono,
+//       equalizzatore, icone che reagiscono, tutto in stile macOS. Consuma un po' di più.
+// Il notch resta sempre nero pieno in ogni livello: deve sembrare un tutt'uno con la fotocamera.
 // Personalizzata: scegli tu ogni effetto (Impostazioni › Personalizza › Grafica › Avanzate).
 
 enum GraficaLivello: String, CaseIterable, Identifiable {
@@ -35,28 +36,32 @@ enum GraficaAnimazioni: Int, CaseIterable, Identifiable {
 
 struct GraficaOpzioni: Equatable {
     var animazioni: GraficaAnimazioni
-    /// Luce colorata sul fondo del notch aperto (colore della canzone o della materia).
-    var bagliore: Bool
-    /// Copertina sfocata dietro la scheda Musica.
-    var sfondoCopertina: Bool
+    /// Aprendo il notch, schede, copertina, titolo e comandi arrivano uno dopo l'altro.
+    var entrataScaglionata: Bool
+    /// La barra della canzone scorre liscia invece di saltare ogni secondo.
+    var barraFluida: Bool
+    /// I titoli troppo lunghi scorrono, come in Musica.
+    var titoliScorrevoli: Bool
     /// Equalizzatore accanto al titolo della canzone.
     var equalizzatore: Bool
-    /// Icone che rimbalzano o pulsano quando le tocchi.
+    /// Icone e pulsanti che reagiscono (rimbalzo, sollevamento al passaggio del mouse).
     var effettiIcone: Bool
-    /// Fotogrammi al secondo massimi per le animazioni continue (equalizzatore, bagliore).
+    /// Fotogrammi al secondo massimi per le animazioni continue.
     var fps: Int
 
-    static let essenziale = GraficaOpzioni(animazioni: .essenziali, bagliore: false, sfondoCopertina: false,
-                                           equalizzatore: false, effettiIcone: false, fps: 24)
-    static let plus = GraficaOpzioni(animazioni: .fluide, bagliore: true, sfondoCopertina: true,
-                                     equalizzatore: true, effettiIcone: true, fps: 60)
+    // Il notch resta sempre nero pieno: nessuna opzione lo colora.
+    static let essenziale = GraficaOpzioni(animazioni: .essenziali, entrataScaglionata: false, barraFluida: false,
+                                           titoliScorrevoli: false, equalizzatore: false, effettiIcone: false, fps: 24)
+    static let plus = GraficaOpzioni(animazioni: .fluide, entrataScaglionata: true, barraFluida: true,
+                                     titoliScorrevoli: true, equalizzatore: true, effettiIcone: true, fps: 60)
 
     /// 0…10: quanto pesa sulla batteria rispetto a Essenziale.
     var consumo: Int {
         var s = animazioni.rawValue * 2
-        if bagliore { s += 1 }
-        if sfondoCopertina { s += 2 }
-        if equalizzatore { s += 1 + (fps > 30 ? 1 : 0) }
+        if entrataScaglionata { s += 1 }
+        if barraFluida { s += 2 }
+        if titoliScorrevoli { s += 1 }
+        if equalizzatore { s += 1 }
         if effettiIcone { s += 1 }
         if fps >= 120 { s += 2 } else if fps >= 60 { s += 1 }
         return min(10, s)
@@ -76,8 +81,9 @@ struct GraficaOpzioni: Equatable {
 enum GraficaPrefs {
     static let livello = "grafica.livello"
     static let animazioni = "grafica.animazioni"
-    static let bagliore = "grafica.bagliore"
-    static let sfondoCopertina = "grafica.sfondoCopertina"
+    static let entrataScaglionata = "grafica.entrataScaglionata"
+    static let barraFluida = "grafica.barraFluida"
+    static let titoliScorrevoli = "grafica.titoliScorrevoli"
     static let equalizzatore = "grafica.equalizzatore"
     static let effettiIcone = "grafica.effettiIcone"
     static let fps = "grafica.fps"
@@ -92,8 +98,9 @@ enum GraficaPrefs {
         func b(_ k: String, _ def: Bool) -> Bool { d.object(forKey: k) == nil ? def : d.bool(forKey: k) }
         return GraficaOpzioni(
             animazioni: GraficaAnimazioni(rawValue: d.object(forKey: animazioni) == nil ? base.animazioni.rawValue : d.integer(forKey: animazioni)) ?? .fluide,
-            bagliore: b(bagliore, base.bagliore),
-            sfondoCopertina: b(sfondoCopertina, base.sfondoCopertina),
+            entrataScaglionata: b(entrataScaglionata, base.entrataScaglionata),
+            barraFluida: b(barraFluida, base.barraFluida),
+            titoliScorrevoli: b(titoliScorrevoli, base.titoliScorrevoli),
             equalizzatore: b(equalizzatore, base.equalizzatore),
             effettiIcone: b(effettiIcone, base.effettiIcone),
             fps: d.integer(forKey: fps) == 0 ? base.fps : d.integer(forKey: fps))
@@ -129,8 +136,9 @@ final class Grafica: ObservableObject {
         change(&o)
         let d = UserDefaults.standard
         d.set(o.animazioni.rawValue, forKey: GraficaPrefs.animazioni)
-        d.set(o.bagliore, forKey: GraficaPrefs.bagliore)
-        d.set(o.sfondoCopertina, forKey: GraficaPrefs.sfondoCopertina)
+        d.set(o.entrataScaglionata, forKey: GraficaPrefs.entrataScaglionata)
+        d.set(o.barraFluida, forKey: GraficaPrefs.barraFluida)
+        d.set(o.titoliScorrevoli, forKey: GraficaPrefs.titoliScorrevoli)
         d.set(o.equalizzatore, forKey: GraficaPrefs.equalizzatore)
         d.set(o.effettiIcone, forKey: GraficaPrefs.effettiIcone)
         d.set(o.fps, forKey: GraficaPrefs.fps)
@@ -189,42 +197,75 @@ extension GraficaAnimazioni {
 
 // MARK: - Effetti riutilizzabili
 
-/// Luce colorata che sale dal fondo del notch aperto. Statica: costa solo quando cambia colore.
-struct NotchGlow: View {
-    var color: Color
-    var body: some View {
-        ZStack(alignment: .bottom) {
-            Ellipse()
-                .fill(color.opacity(0.55))
-                .frame(height: 70)
-                .offset(y: 46)
-                .blur(radius: 34)
-            LinearGradient(colors: [.clear, color.opacity(0.12)], startPoint: .center, endPoint: .bottom)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        .allowsHitTesting(false)
-        .animation(.easeInOut(duration: 0.8), value: color)
+/// Entrata scaglionata: ogni elemento arriva un attimo dopo il precedente, sfocato → a fuoco.
+struct Stagger: ViewModifier {
+    var index: Int
+    var on: Bool
+    private let shownState = State<Bool>(initialValue: false)
+    private var shown: Bool { get { shownState.wrappedValue } nonmutating set { shownState.wrappedValue = newValue } }
+
+    func body(content: Content) -> some View {
+        let visible = !on || shown
+        return content
+            .opacity(visible ? 1 : 0)
+            .offset(y: visible ? 0 : 7)
+            .blur(radius: visible ? 0 : 5)
+            .onAppear {
+                guard on, !shown else { return }
+                withAnimation(Theme.spring.delay(0.035 + Double(index) * 0.045)) { shown = true }
+            }
     }
 }
 
-/// Copertina sfocata dietro la scheda Musica, come in Musica su macOS. Sfocata una volta per copertina.
-struct ArtworkBackdrop: View {
-    var image: NSImage?
+extension View {
+    func stagger(_ index: Int, _ on: Bool) -> some View { modifier(Stagger(index: index, on: on)) }
+}
+
+/// Titolo che scorre se non ci sta (con pause all'inizio e alla fine), come in Musica.
+struct MarqueeText: View {
+    var text: String
+    var font: Font
+    var on: Bool
+    var fps: Int = 60
+    private let widthState = State<CGFloat>(initialValue: 0)
+    private var textWidth: CGFloat { get { widthState.wrappedValue } nonmutating set { widthState.wrappedValue = newValue } }
+    private let startState = State<Date>(initialValue: Date())
+    private var start: Date { get { startState.wrappedValue } nonmutating set { startState.wrappedValue = newValue } }
+
     var body: some View {
-        ZStack {
-            if let image {
-                Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
-                    .blur(radius: 46)
-                    .saturation(1.4)
-                    .opacity(0.42)
-                    .transition(.opacity)
-                    .id(ObjectIdentifier(image))
+        GeometryReader { g in
+            let overflow = textWidth - g.size.width
+            if on && overflow > 2 {
+                TimelineView(.animation(minimumInterval: 1.0 / Double(max(10, fps)))) { ctx in
+                    let x = Self.offset(t: ctx.date.timeIntervalSince(start), distance: overflow + 24)
+                    HStack(spacing: 24) { label; label }
+                        .offset(x: -x)
+                }
+                .frame(width: g.size.width, alignment: .leading)
+                .clipped()
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.04),
+                                             .init(color: .black, location: 0.94), .init(color: .clear, location: 1)],
+                                     startPoint: .leading, endPoint: .trailing))
+            } else {
+                label.lineLimit(1).frame(width: g.size.width, alignment: .leading)
             }
-            LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.65)], startPoint: .top, endPoint: .bottom)
         }
-        .drawingGroup()
-        .allowsHitTesting(false)
-        .animation(.easeInOut(duration: 0.6), value: image.map(ObjectIdentifier.init))
+        .frame(height: lineHeight)
+        .background(label.fixedSize().hidden().background(GeometryReader { p in
+            Color.clear.onAppear { textWidth = p.size.width }.onChange(of: text) { _, _ in textWidth = p.size.width; start = Date() }
+        }))
+    }
+
+    private var label: some View { Text(text).font(font).fixedSize() }
+    private var lineHeight: CGFloat { 21 }
+
+    /// Ferma 2 s, scorre a 30 pt/s, riparte da capo senza salti (il testo è ripetuto).
+    static func offset(t: Double, distance: CGFloat) -> CGFloat {
+        let pause = 2.0, speed = 30.0
+        let travel = Double(distance) / speed
+        let cycle = pause + travel
+        let p = t.truncatingRemainder(dividingBy: cycle)
+        return p < pause ? 0 : CGFloat((p - pause) * speed)
     }
 }
 
@@ -262,16 +303,27 @@ struct HoverLift: ViewModifier {
 // MARK: - Anteprima del notch (Impostazioni e foto)
 
 /// Un notch aperto finto, con una canzone di esempio: mostra com'è ogni livello di grafica.
-/// `phase` muove equalizzatore e bagliore; `apertura` va da 0 (chiuso) a 1 (aperto), anche oltre per il rimbalzo.
+/// `phase` muove equalizzatore e barra; `aperto` sono i secondi da quando il notch ha iniziato ad aprirsi
+/// (nil = aperto da un pezzo). Il notch resta nero pieno, come la fotocamera.
 struct GraficaPreview: View {
     var opzioni: GraficaOpzioni
     var phase: Double = 0
-    var apertura: Double = 1
+    var aperto: Double? = nil
     var accent = Color(hex: "#FF5E7A")
     var cover: [Color] = [Color(hex: "#FF8A5B"), Color(hex: "#C2185B"), Color(hex: "#3A1C71")]
 
     private let full = CGSize(width: 360, height: 150)
     private let closed = CGSize(width: 120, height: 22)
+
+    private var apertura: Double { aperto.map { opzioni.animazioni.curva($0) } ?? 1 }
+
+    /// Quanto è visibile l'elemento i (0…1): tutti insieme o uno dopo l'altro.
+    private func comparsa(_ i: Int) -> Double {
+        guard let t = aperto else { return 1 }
+        if opzioni.animazioni == .ridotte { return min(1, max(0, (t - 0.05) / 0.12)) }
+        let start = opzioni.entrataScaglionata ? 0.035 + Double(i) * 0.045 : 0.12
+        return max(0, min(1.06, opzioni.animazioni.curva(t - start)))
+    }
 
     var body: some View {
         let p = apertura
@@ -281,22 +333,20 @@ struct GraficaPreview: View {
                                topRadius: 8 + 6 * min(1, p), bottomRadius: 10 + 14 * min(1, p))
         ZStack(alignment: .top) {
             shape.fill(Color.black)
-            if opzioni.sfondoCopertina {
-                coverArt.blur(radius: 30).saturation(1.4).opacity(0.45 * min(1, p))
-                LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.65)], startPoint: .top, endPoint: .bottom)
-            }
-            if opzioni.bagliore {
-                NotchGlow(color: accent).opacity(min(1, p) * (0.85 + 0.15 * sin(phase * 1.6)))
-            }
             content
-                .opacity(max(0, min(1, (p - 0.35) / 0.5)))
-                .scaleEffect(opzioni.animazioni == .ridotte ? 1 : 0.92 + 0.08 * min(1.05, p), anchor: .top)
-                .blur(radius: opzioni.animazioni == .fluide ? max(0, (1 - p) * 8) : 0)
         }
         .frame(width: max(closed.width, w), height: max(closed.height, h))
         .clipShape(shape)
         .frame(width: full.width + 20, height: full.height + 10, alignment: .top)
         .environment(\.colorScheme, .dark)
+    }
+
+    private func reveal<V: View>(_ i: Int, _ v: V) -> some View {
+        let c = comparsa(i)
+        let blur = opzioni.animazioni == .fluide || opzioni.entrataScaglionata
+        return v.opacity(min(1, c))
+            .offset(y: (1 - min(1, c)) * 7)
+            .blur(radius: blur ? (1 - min(1, c)) * 5 : 0)
     }
 
     private var coverArt: some View {
@@ -305,9 +355,11 @@ struct GraficaPreview: View {
     }
 
     private var content: some View {
-        VStack(spacing: 8) {
+        // Barra: Essenziale salta di secondo in secondo, Plus scorre.
+        let pos = opzioni.barraFluida ? 0.30 + phase * 0.05 : 0.30 + floor(phase) * 0.05
+        return VStack(spacing: 8) {
             Color.clear.frame(height: closed.height)
-            HStack(spacing: 4) {
+            reveal(0, HStack(spacing: 4) {
                 ForEach(["music.note", "graduationcap.fill", "checklist", "chart.bar.fill"], id: \.self) { s in
                     Image(systemName: s).font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(s == "music.note" ? Color.white : Color.white.opacity(0.45))
@@ -315,33 +367,35 @@ struct GraficaPreview: View {
                         .background { if s == "music.note" { Capsule().fill(Color.white.opacity(0.14)) } }
                 }
                 Spacer()
-            }
+            })
             HStack(spacing: 12) {
-                coverArt
+                reveal(1, coverArt
                     .frame(width: 62, height: 62)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .shadow(color: (opzioni.bagliore ? accent : .black).opacity(0.5), radius: opzioni.bagliore ? 12 : 4, y: 3)
+                    .shadow(color: .black.opacity(0.6), radius: 6, y: 3))
                 VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
+                    reveal(2, HStack(spacing: 6) {
                         Text(L("Canzone di prova")).font(.system(size: 12, weight: .semibold))
                         if opzioni.equalizzatore {
                             EqualizerBars(phase: phase, color: accent, bars: 4).frame(width: 16, height: 10)
                         }
-                    }
-                    Text("Septem").font(.system(size: 10)).foregroundStyle(.white.opacity(0.55))
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color.white.opacity(0.14))
-                        Capsule().fill(accent).frame(width: 110)
+                    })
+                    reveal(2, Text("Septem").font(.system(size: 10)).foregroundStyle(.white.opacity(0.55)))
+                    reveal(3, GeometryReader { g in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.white.opacity(0.14))
+                            Capsule().fill(accent).frame(width: g.size.width * min(1, pos))
+                        }
                     }
                     .frame(height: 4)
-                    .padding(.top, 4)
-                    HStack(spacing: 12) {
+                    .padding(.top, 4))
+                    reveal(4, HStack(spacing: 12) {
                         Image(systemName: "backward.fill")
                         Image(systemName: "pause.fill").font(.system(size: 15, weight: .semibold))
                         Image(systemName: "forward.fill")
                     }
                     .font(.system(size: 10, weight: .semibold))
-                    .padding(.top, 3)
+                    .padding(.top, 3))
                 }
                 Spacer(minLength: 0)
             }
@@ -362,7 +416,7 @@ struct GraficaSettings: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 card(.essenziale, subtitle: L("Quella di sempre. Pensata per consumare il minimo."))
-                card(.plus, subtitle: L("Molle morbide, bagliore, copertina sfocata, equalizzatore. Un po' più di batteria."))
+                card(.plus, subtitle: L("Molle morbide, entrata a cascata, barra fluida, titoli che scorrono. Un po' più di batteria."))
             }
             meter
             DisclosureGroup(isExpanded: advancedState.projectedValue) {
@@ -435,8 +489,9 @@ struct GraficaSettings: View {
                 ForEach(GraficaAnimazioni.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
-            Toggle(L("Bagliore colorato nel notch"), isOn: Binding(get: { o.bagliore }, set: { v in g.imposta { $0.bagliore = v } }))
-            Toggle(L("Copertina sfocata dietro la musica"), isOn: Binding(get: { o.sfondoCopertina }, set: { v in g.imposta { $0.sfondoCopertina = v } }))
+            Toggle(L("Entrata a cascata quando si apre il notch"), isOn: Binding(get: { o.entrataScaglionata }, set: { v in g.imposta { $0.entrataScaglionata = v } }))
+            Toggle(L("Barra della canzone fluida"), isOn: Binding(get: { o.barraFluida }, set: { v in g.imposta { $0.barraFluida = v } }))
+            Toggle(L("Titoli lunghi che scorrono"), isOn: Binding(get: { o.titoliScorrevoli }, set: { v in g.imposta { $0.titoliScorrevoli = v } }))
             Toggle(L("Equalizzatore accanto alla canzone"), isOn: Binding(get: { o.equalizzatore }, set: { v in g.imposta { $0.equalizzatore = v } }))
             Toggle(L("Icone animate"), isOn: Binding(get: { o.effettiIcone }, set: { v in g.imposta { $0.effettiIcone = v } }))
             Picker(L("Fotogrammi al secondo"), selection: Binding(get: { o.fps }, set: { v in g.imposta { $0.fps = v } })) {

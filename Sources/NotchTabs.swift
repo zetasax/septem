@@ -10,11 +10,17 @@ struct MusicTab: View {
 
     var body: some View {
         if let t = spotify.track {
+            let o = g.opzioni
+            let fluid = o.animazioni == .fluide
             HStack(spacing: 18) {
                 BigArtwork(image: spotify.artwork, accent: spotify.accent, playing: spotify.isPlaying)
+                    .stagger(1, o.entrataScaglionata)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 8) {
-                        Text(t.name).font(.system(size: 16, weight: .semibold)).lineLimit(1)
+                        MarqueeText(text: t.name, font: .system(size: 16, weight: .semibold), on: o.titoliScorrevoli, fps: o.fps)
+                            // Canzone nuova: il titolo vecchio si sfoca e quello nuovo si mette a fuoco.
+                            .id(fluid ? t.name : "")
+                            .transition(fluid ? AnyTransition(.blurReplace) : .identity)
                         if g.opzioni.equalizzatore {
                             VisualizerView(playing: spotify.isPlaying, color: NSColor(spotify.accent), animated: true,
                                            fps: g.opzioni.fps)
@@ -31,8 +37,11 @@ struct MusicTab: View {
                             .font(.system(size: 13)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
                     }
                     .padding(.top, 2)
+                    .id(fluid ? t.artist : "")
+                    .transition(fluid ? AnyTransition(.blurReplace) : .identity)
                     Spacer(minLength: 6)
-                    ProgressRow(spotify: spotify)
+                    ProgressRow(spotify: spotify, fluida: o.barraFluida, fps: o.fps)
+                        .stagger(3, o.entrataScaglionata)
                     Spacer(minLength: 6)
                     HStack(spacing: 14) {
                         control("backward.fill", size: 15) { spotify.previous() }
@@ -43,9 +52,12 @@ struct MusicTab: View {
                         control("chart.bar.xaxis", size: 12) { c.openStats() }
                         control("arrow.up.right", size: 12) { spotify.openSpotify() }
                     }
+                    .stagger(4, o.entrataScaglionata)
                 }
+                .stagger(2, o.entrataScaglionata)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .animation(Theme.spring, value: t.name)
         } else {
             VStack(spacing: 10) {
                 Image(systemName: "music.note.list").font(.system(size: 26, weight: .semibold))
@@ -102,10 +114,19 @@ struct BigArtwork: View {
 
 struct ProgressRow: View {
     @ObservedObject var spotify: SpotifyManager
+    /// Plus: la barra scorre liscia (fino a `fps` fotogrammi al secondo) invece di saltare ogni secondo.
+    var fluida = false
+    var fps = 60
+    private let hoverState = State<Bool>(initialValue: false)
+    private var hover: Bool { get { hoverState.wrappedValue } nonmutating set { hoverState.wrappedValue = newValue } }
 
     var body: some View {
         // Ticks once per second only while the expanded music tab is on screen and music plays.
-        if spotify.isPlaying {
+        if spotify.isPlaying && fluida {
+            TimelineView(.animation(minimumInterval: 1.0 / Double(max(10, fps)))) { ctx in
+                bar(spotify.currentPosition(at: ctx.date))
+            }
+        } else if spotify.isPlaying {
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
                 bar(spotify.currentPosition(at: ctx.date))
             }
@@ -123,12 +144,17 @@ struct ProgressRow: View {
                     Capsule().fill(Color.white.opacity(0.14))
                     Capsule().fill(spotify.accent).frame(width: max(5, g.size.width * frac))
                 }
+                // Plus: come in Musica, la barra si ingrossa quando ci passi sopra.
+                .frame(height: fluida && hover ? 8 : 5)
+                .frame(maxHeight: .infinity)
+                .animation(Theme.snappy, value: hover)
+                .onHover { h in if fluida { hover = h } }
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0).onEnded { v in
                     spotify.seek(to: Double(max(0, min(1, v.location.x / g.size.width))) * dur)
                 })
             }
-            .frame(height: 5)
+            .frame(height: 8)
             HStack {
                 Text(Fmt.clock(pos))
                 Spacer()
